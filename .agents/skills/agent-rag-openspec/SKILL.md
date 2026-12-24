@@ -42,14 +42,20 @@ Adapt the phases and technologies to fit the project's domain:
 
 ## Workflow: OpenSpec & Atomic PRs
 
+### Mandatory Prerequisite: OpenSpec CLI
+Before starting any phase, kickoff, or spec authoring:
+1. Check if the `openspec` CLI is available (`openspec --version`).
+2. If it is not installed, **install it automatically** (`npm install -g @fission-ai/openspec`) and verify with `openspec --version && openspec list --json`.
+3. Do **not** fall back to ad-hoc standalone `proposal.md` files; every phase must use the full OpenSpec `spec-driven` artifact set (`proposal.md`, `specs/<capability>/spec.md`, `design.md`, and `tasks.md`).
+
 Every phase is delivered as **one atomic PR** following this exact discipline:
 
 0. **Sync & Branch — `git checkout -b phase-X/<slug>` (from `main`)**
    - *First phase only:* Ensure `main` has an initial base commit (repo layout, `.gitignore`, `README.md`) before branching.
    - *Subsequent phases:* Confirm the previous phase's PR is merged into `main`, then sync (`git checkout main && git fetch origin && git pull --ff-only`) before creating the new branch.
 1. **Commit 1 — `docs(spec): propose phase X - <title>`**
-   - Contains **ONLY** the OpenSpec proposal: problem statement, data contracts/schemas, tool/API signatures, edge cases, non-goals, and concrete acceptance criteria.
-   - **Stop and wait for explicit user approval** of the spec before writing implementation code.
+   - Contains **ONLY** the OpenSpec change artifacts (`openspec/changes/<name>/` with `proposal.md`, `specs/`, `design.md`, and `tasks.md`): problem statement, data contracts/schemas, tool/API signatures, edge cases, non-goals, and concrete acceptance criteria.
+   - **Audit & Amend Gate:** After Commit 1 is created, pause so the user can audit the OpenSpec artifacts. If adjustments are requested, update the artifacts and amend Commit 1 (`git commit --amend`). Do **not** start implementation or create Commit 2 until the user explicitly approves the audited Commit 1.
 2. **Commit 2 — `feat(phase-X): implement <title>`**
    - Minimal, well-tested implementation satisfying every OpenSpec acceptance criterion.
 3. **Subsequent commits (if needed) — `fix(phase-X): ...`**
@@ -61,13 +67,14 @@ Every phase is delivered as **one atomic PR** following this exact discipline:
 
 ### First Action (Project Kickoff)
 Do **NOT** write any implementation code or create files yet:
-1. Acknowledge the architecture and workflow rules.
-2. Propose the exact initial repository directory structure (and how `main` should be initialized before branching `phase-1a/<slug>`).
-3. Draft the **OpenSpec Proposal for Phase 1A** in your response (following the Commit 1 structure: problem statement, schemas/constraints, edge cases, non-goals, and acceptance criteria).
-4. Stop and ask for user approval before creating the branch / Commit 1 and proceeding to Commit 2.
+1. Ensure the `openspec` CLI is installed (install `@fission-ai/openspec` automatically if missing and verify `openspec --version && openspec list --json`).
+2. Acknowledge the architecture and workflow rules.
+3. Propose the exact initial repository directory structure (and how `main` should be initialized before branching `phase-1a/<slug>`).
+4. Draft the **OpenSpec Proposal for Phase 1A** in your response (covering the full `spec-driven` plan: `proposal.md`, `specs/`, `design.md`, and `tasks.md` with problem statement, schemas/constraints, edge cases, non-goals, and acceptance criteria).
+5. Stop and ask for user approval before creating the branch / Commit 1. After Commit 1, pause for user audit (amending Commit 1 via `git commit --amend` if adjustments are requested) before proceeding to Commit 2.
 
 ### Next Actions (Loop Through Remaining Phases)
 Repeat for every subsequent phase:
 1. Confirm that the previous phase's PR is merged into `main` and sync local `main` (`git checkout main && git fetch origin && git pull --ff-only`) before creating `git checkout -b phase-X/<slug>`.
 2. Do **NOT** write implementation code or create files for the new phase yet. Draft the **OpenSpec Proposal for Phase X** in your response (following the Commit 1 structure).
-3. Stop and ask for user approval before creating the branch / Commit 1 and proceeding to Commit 2 (and any `fix(phase-X)` commits if needed).
+3. Stop and ask for user approval before creating the branch / Commit 1. After Commit 1, pause for user audit (amending Commit 1 via `git commit --amend` if adjustments are requested) and wait for explicit approval before proceeding to Commit 2 (and any `fix(phase-X)` commits if needed).
