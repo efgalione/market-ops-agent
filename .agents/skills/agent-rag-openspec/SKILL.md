@@ -1,0 +1,73 @@
+---
+name: agent-rag-openspec
+description: >-
+  Guide incremental, spec-driven development (OpenSpec + atomic PRs) for
+  production-style AI Agent + Hybrid RAG systems with strict separation between
+  deterministic logic, retrieval/ingestion pipelines, and bounded agentic
+  orchestration. Use when starting a new Agent + RAG project, adapting a
+  multi-phase roadmap, proposing a phase OpenSpec, or executing the phase-by-phase
+  Git PR workflow.
+---
+
+# Agent + Hybrid RAG: Spec-Driven Development (OpenSpec)
+
+Use this workflow to build production-style **AI Agent + Hybrid RAG** projects incrementally, one atomic phase and PR at a time. Adapt the stack, domain entities, and phases to the user's specific project while preserving the core architectural boundaries and commit discipline.
+
+---
+
+## Core Architectural Principles
+
+1. **Strict separation of concerns:**
+   - **Deterministic layer (SQL / Python / pure domain logic):** Calculations, unit conversions, thresholds, state transitions, scheduling/cadence math, and optimization heuristics. **Never rely on the LLM for arithmetic or deterministic business rules.**
+   - **Hybrid RAG & Ingestion layer (e.g., Haystack + PostgreSQL/pgvector):** Ingestion pipelines for messy unstructured inputs, strict schema extraction (`extra="forbid"` or equivalent) with validation retries, entity resolution/deduplication, metadata filtering, and dense + lexical (`tsvector`/BM25) hybrid retrieval with reranking.
+   - **Agentic orchestration layer (e.g., Strands Agents / typed agent SDK):** Bounded `@tool` use with strict input/output schemas (Zod/Pydantic), context engineering (token/row budgets; never dump raw database rows into prompts), prompt-injection defense for untrusted data, audit hooks, and Human-in-the-Loop (HITL) confirmation before mutating state.
+2. **Language hygiene:** Keep all code, specs, commits, comments, and documentation in English (unless the user explicitly requests otherwise).
+
+---
+
+## Generic Incremental Roadmap Blueprint
+
+Adapt the phases and technologies to fit the project's domain:
+
+- **Phase 1A — Infra & Data Foundation:** Containerized DB + vector extension (e.g., Docker Compose + `pgvector`), relational schema with `CHECK` constraints, time-series/vector indexing readiness, and domain seed data.
+- **Phase 1B — Deterministic Core:** Project tooling, strict domain contracts (e.g., Pydantic), exact arithmetic (`Decimal` over `float`), explicit error handling, and pure unit tests.
+- **Phase 2A — Ingestion & Structured Extraction:** Document/input ingestion pipeline, versioned extraction prompts, strict schema validation with retries, chunking/embedding strategy, vector indexing (e.g., HNSW), and canonical entity resolution.
+- **Phase 2B — Hybrid Retrieval & Filtering:** Metadata filtering (category, source, temporal validity `valid_from`/`valid_to`), dense + lexical (`tsvector`/BM25) hybrid search, and Reciprocal Rank Fusion (RRF) / reranking.
+- **Phase 3A — Analytics & Service Boundary:** Deterministic analytics/domain endpoints plus a clean API bridge (e.g., FastAPI REST) exposing both deterministic computations and RAG retrieval to the agent layer.
+- **Phase 3B — Agent Harness & Guardrails:** Bounded, schema-validated tools, context/row budgets, versioned system prompts, resilient execution (timeouts, retries, graceful "insufficient evidence" fallback), audit logging hooks, and HITL approval gates.
+- **Phase 4 — Longitudinal State & Idempotency:** Interval/cadence modeling, long-term preference memory, and idempotent re-ingestion (content hashing / upserts).
+- **Phase 5 — Offline Evaluation & Tracing:** Golden dataset in `evals/`, automated RAG groundedness & faithfulness checks, deterministic math/logic regression assertions, and end-to-end tracing.
+
+---
+
+## Workflow: OpenSpec & Atomic PRs
+
+Every phase is delivered as **one atomic PR** following this exact discipline:
+
+0. **Sync & Branch — `git checkout -b phase-X/<slug>` (from `main`)**
+   - *First phase only:* Ensure `main` has an initial base commit (repo layout, `.gitignore`, `README.md`) before branching.
+   - *Subsequent phases:* Confirm the previous phase's PR is merged into `main`, then sync (`git checkout main && git fetch origin && git pull --ff-only`) before creating the new branch.
+1. **Commit 1 — `docs(spec): propose phase X - <title>`**
+   - Contains **ONLY** the OpenSpec proposal: problem statement, data contracts/schemas, tool/API signatures, edge cases, non-goals, and concrete acceptance criteria.
+   - **Stop and wait for explicit user approval** of the spec before writing implementation code.
+2. **Commit 2 — `feat(phase-X): implement <title>`**
+   - Minimal, well-tested implementation satisfying every OpenSpec acceptance criterion.
+3. **Subsequent commits (if needed) — `fix(phase-X): ...`**
+   - Targeted fixes discovered during review, testing, or evals.
+
+---
+
+## Execution Loop
+
+### First Action (Project Kickoff)
+Do **NOT** write any implementation code or create files yet:
+1. Acknowledge the architecture and workflow rules.
+2. Propose the exact initial repository directory structure (and how `main` should be initialized before branching `phase-1a/<slug>`).
+3. Draft the **OpenSpec Proposal for Phase 1A** in your response (following the Commit 1 structure: problem statement, schemas/constraints, edge cases, non-goals, and acceptance criteria).
+4. Stop and ask for user approval before creating the branch / Commit 1 and proceeding to Commit 2.
+
+### Next Actions (Loop Through Remaining Phases)
+Repeat for every subsequent phase:
+1. Confirm that the previous phase's PR is merged into `main` and sync local `main` (`git checkout main && git fetch origin && git pull --ff-only`) before creating `git checkout -b phase-X/<slug>`.
+2. Do **NOT** write implementation code or create files for the new phase yet. Draft the **OpenSpec Proposal for Phase X** in your response (following the Commit 1 structure).
+3. Stop and ask for user approval before creating the branch / Commit 1 and proceeding to Commit 2 (and any `fix(phase-X)` commits if needed).
