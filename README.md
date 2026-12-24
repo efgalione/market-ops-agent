@@ -1,4 +1,4 @@
-# market-ops-agent
+# Market Ops Agent
 
 A **Household Grocery & Pharmacy Price Intelligence Agent** built with **Strands Agents** (TypeScript), **Haystack** (Python), and **PostgreSQL + pgvector**.
 
