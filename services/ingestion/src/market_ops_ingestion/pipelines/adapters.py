@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from uuid import UUID
 
+import httpx
 import psycopg
 from google import genai
 from google.genai import types
@@ -15,11 +16,25 @@ from market_ops_ingestion.pipelines.resolver import DEFAULT_EMBEDDING_MODEL
 from market_ops_ingestion.pricing.models import Unit
 
 
+def _build_genai_client(
+    api_key: str | None = None, *, timeout_seconds: float = 30.0
+) -> genai.Client:
+    """Create a GenAI client forcing IPv4 transport and a bounded HTTP timeout."""
+    http_client = httpx.Client(
+        transport=httpx.HTTPTransport(local_address="0.0.0.0"),
+        timeout=timeout_seconds,
+    )
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(httpx_client=http_client),
+    )
+
+
 class GeminiExtractorLLM:
     """Google GenAI adapter for structured JSON extraction."""
 
     def __init__(self, *, api_key: str | None = None) -> None:
-        self._client = genai.Client(api_key=api_key)
+        self._client = _build_genai_client(api_key)
 
     def generate(self, prompt: str, *, model_name: str = DEFAULT_EXTRACTION_MODEL) -> str:
         response = self._client.models.generate_content(
@@ -43,7 +58,7 @@ class GeminiTextEmbedder:
         model_name: str = DEFAULT_EMBEDDING_MODEL,
         output_dimensionality: int = 768,
     ) -> None:
-        self._client = genai.Client(api_key=api_key)
+        self._client = _build_genai_client(api_key)
         self._model_name = model_name
         self._output_dimensionality = output_dimensionality
 
