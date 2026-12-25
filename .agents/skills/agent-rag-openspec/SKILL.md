@@ -60,6 +60,9 @@ Every phase is delivered as **one atomic PR** following this exact discipline (e
    - Minimal, well-tested implementation satisfying every OpenSpec acceptance criterion.
 3. **Subsequent commits (if needed) — `fix(phase-X): ...`**
    - Targeted fixes discovered during review, testing, or evals.
+4. **Post-merge Archive PR — `git checkout -b chore/archive-phase-X` (from `main`) → `chore(spec): archive phase X`**
+   - **Always archive in a separate follow-up PR** after the phase PR (`phase-X/<slug>`) is merged into `main` (and before branching the next phase).
+   - Sync `main`, create `chore/archive-phase-X`, run `openspec archive <change-name> --yes` (or `openspec-archive-change`) so delta specs are merged into `openspec/specs/` and the change moves to `openspec/changes/archive/`, and open a dedicated archive PR.
 
 ---
 
@@ -75,6 +78,6 @@ Do **NOT** write any implementation code or create files yet:
 
 ### Next Actions (Loop Through Remaining Phases)
 Repeat for every subsequent phase:
-1. Confirm that the previous phase's PR is merged into `main` and sync local `main` (`git checkout main && git fetch origin && git pull --ff-only`) before creating `git checkout -b phase-X/<slug>`.
+1. Confirm that both the previous phase's implementation PR and its separate `chore/archive-phase-X` PR are merged into `main` (so `openspec/specs/` is up to date), then sync local `main` (`git checkout main && git fetch origin && git pull --ff-only`) before creating `git checkout -b phase-X/<slug>`.
 2. Do **NOT** write implementation code or create files for the new phase yet. Draft the **OpenSpec Proposal for Phase X** in your response (following the Commit 1 structure).
 3. Stop and ask for user approval before creating the branch / Commit 1. After Commit 1, pause for user audit (amending Commit 1 via `git commit --amend` if adjustments are requested) and wait for explicit approval before proceeding to Commit 2 (and any `fix(phase-X)` commits if needed).

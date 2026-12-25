@@ -42,6 +42,9 @@ Every PR strictly follows this commit discipline (every commit **must** include 
    - Minimal, well-tested implementation satisfying the OpenSpec acceptance criteria.
 3. *Subsequent commits (if needed) — fix(phase-X): ...*
    - Targeted fixes discovered during review, testing, or evals.
+4. *Post-merge Archive PR — `git checkout -b chore/archive-phase-X` (from `main`) → `chore(spec): archive phase X`*
+   - **Always archive in a separate follow-up PR** after the phase PR (`phase-X/<slug>`) is merged into `main` (and before branching the next phase).
+   - Sync `main`, create `chore/archive-phase-X`, run `openspec archive <change-name> --yes` (or `openspec-archive-change`) so delta specs merge into `openspec/specs/` and the change moves to `openspec/changes/archive/`, and open a dedicated archive PR.
 
 ### Incremental Roadmap
 - *Phase 1A:* Docker + PostgreSQL/pgvector setup, relational schema (`categories`, `canonical_items`, `price_observations`), and seed data (30–50 recurring items).
@@ -94,6 +97,6 @@ Then stop and ask for my approval before creating the branch/Commit 1 and procee
 ### Next Actions (Loop Through Remaining Phases)
 Repeat this cycle for every subsequent phase (`Phase 1B` through `Phase 5`):
 Do NOT write any implementation code or create files for the new phase yet.
-1. Confirm with me (or verify via git) that the previous phase's PR is merged into `main`, and sync local `main` (`git checkout main && git fetch origin && git pull --ff-only`) before creating `git checkout -b phase-X/<slug>`.
+1. Confirm with me (or verify via git) that both the previous phase's implementation PR and its separate `chore/archive-phase-X` PR are merged into `main` (so `openspec/specs/` is up to date), then sync local `main` (`git checkout main && git fetch origin && git pull --ff-only`) before creating `git checkout -b phase-X/<slug>`.
 2. Do **NOT** write implementation code or create files for the new phase yet. Draft the *OpenSpec Proposal for Phase X* in your response (following the Commit 1 structure).
 3. Stop and ask for my approval before creating the branch / Commit 1. After Commit 1, pause for my audit (amending Commit 1 with `git commit --amend` if adjustments are requested) and wait for explicit approval before proceeding to Commit 2 (and any `fix(phase-X)` commits if needed).
