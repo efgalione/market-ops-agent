@@ -23,6 +23,8 @@ jobs:
           cache-dependency-glob: "services/ingestion/uv.lock"
 
       - name: Run unit tests
+        env:
+          HAYSTACK_TELEMETRY_ENABLED: "False"
         run: uv run pytest -v
 
       - name: Run ruff lint check
