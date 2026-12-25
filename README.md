@@ -5,7 +5,7 @@ A **Household Grocery & Pharmacy Price Intelligence Agent** that helps you compa
 - **RAG & Deterministic Core (`Haystack` + Python + PostgreSQL/`pgvector`):** Extracts prices from messy receipts/promos, retrieves evidence with hybrid search, and normalizes unit prices with exact `Decimal` math.
 - **Agent (`Strands Agents` - TypeScript):** Answers questions using bounded tools, explains price history, and recommends an optimized shopping basket split with Human-in-the-Loop (HITL) checks.
 
-Categories tracked: `drogueria`, `alimento`, `feria`, `higiene`, `cuidado_personal`, `carnes`, `congelados`.
+Categories tracked: Drogueria & Cleaning, Pantry & Dry Food, Produce & Farmers Market, Household Hygiene, Personal Care, Meat & Poultry, and Frozen Foods.
 
 ## Quick Start (Database Foundation)
 
@@ -50,7 +50,7 @@ market-ops-agent/
 - **Phase 4:** Replenishment cadence detection, preference memory, and idempotent re-ingestion.
 - **Phase 5:** Offline evaluation harness (`evals/` golden dataset), groundedness checks, deterministic math assertions, and tracing.
 
-Each phase follows an atomic OpenSpec PR cycle: **propose** (`openspec/changes/<name>/`) → **audit & approve** → **implement & verify** → **merge PR to `main`** → **separate archive PR** (`chore/archive-phase-X`, running `openspec archive <name> --yes` to sync delta specs into `openspec/specs/` and move the change to `openspec/changes/archive/`).
+Each phase follows an atomic OpenSpec PR cycle: **propose** (`openspec/changes/<name>/`) → **audit & approve** → **implement & verify** (`uv run pytest -v`, `uv run ruff check .`, `uv run ruff format --check .`, and `openspec validate --all --strict --no-interactive` with zero warnings — enforced by [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) → **3rd commit if needed** (`fix(phase-X)` / `ci(phase-X): ...` for CI fixes or workflow updates) → **merge PR to `main`** → **separate archive PR** (`chore/archive-phase-X`, running `openspec archive <name> --yes` to sync delta specs into `openspec/specs/` and move the change to `openspec/changes/archive/`).
 
 ## Technical Documentation
 

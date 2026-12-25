@@ -58,8 +58,9 @@ Every phase is delivered as **one atomic PR** following this exact discipline (e
    - **Audit & Amend Gate:** After Commit 1 is created, pause so the user can audit the OpenSpec artifacts. If adjustments are requested, update the artifacts and amend Commit 1 (`git commit --amend`). Do **not** start implementation or create Commit 2 until the user explicitly approves the audited Commit 1.
 2. **Commit 2 — `feat(phase-X): implement <title>`**
    - Minimal, well-tested implementation satisfying every OpenSpec acceptance criterion.
-3. **Subsequent commits (if needed) — `fix(phase-X): ...`**
-   - Targeted fixes discovered during review, testing, or evals.
+   - Run the CI verification checks as part of the phase workflow: unit tests (`uv run pytest -v`), lint (`uv run ruff check .`), formatting (`uv run ruff format --check .`), and strict OpenSpec validation (`openspec validate --all --strict --no-interactive`, no warnings allowed).
+3. **Commit 3 (if needed) — `fix(phase-X)` / `ci(phase-X): ...`**
+   - Targeted fixes for any failures surfaced by the CI checks (tests, lint, formatting, or strict OpenSpec validation), review, or evals, plus updates to `.github/workflows/ci.yml` when the phase introduces new checks or services (if applicable).
 4. **Post-merge Archive PR — `git checkout -b chore/archive-phase-X` (from `main`) → `chore(spec): archive phase X`**
    - **Always archive in a separate follow-up PR** after the phase PR (`phase-X/<slug>`) is merged into `main` (and before branching the next phase).
    - Sync `main`, create `chore/archive-phase-X`, run `openspec archive <change-name> --yes` (or `openspec-archive-change`) so delta specs are merged into `openspec/specs/` and the change moves to `openspec/changes/archive/`, and open a dedicated archive PR.
