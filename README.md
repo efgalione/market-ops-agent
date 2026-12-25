@@ -1,8 +1,11 @@
 # Market Ops Agent
 
-A **Household Grocery & Pharmacy Price Intelligence Agent** built with **Strands Agents** (TypeScript), **Haystack** (Python), and **PostgreSQL + pgvector**.
+A **Household Grocery & Pharmacy Price Intelligence Agent** that helps you compare real unit prices (`$/kg`, `$/L`, `$/unit`) across supermarkets, pharmacies, and local markets (*ferias*), track price spikes, and split your shopping list to save money.
 
-It tracks recurring household purchases across categories (`drogueria`, `alimento`, `feria`, `higiene`, `cuidado_personal`, `carnes`, `congelados`), normalizes unit prices (`$/kg`, `$/L`, `$/unit`) deterministically, compares merchants and channels, and recommends an optimized shopping basket split.
+- **RAG & Deterministic Core (`Haystack` + Python + PostgreSQL/`pgvector`):** Extracts prices from messy receipts/promos, retrieves evidence with hybrid search, and normalizes unit prices with exact `Decimal` math.
+- **Agent (`Strands Agents` - TypeScript):** Answers questions using bounded tools, explains price history, and recommends an optimized shopping basket split with Human-in-the-Loop (HITL) checks.
+
+Categories tracked: `drogueria`, `alimento`, `feria`, `higiene`, `cuidado_personal`, `carnes`, `congelados`.
 
 ## Quick Start (Database Foundation)
 
