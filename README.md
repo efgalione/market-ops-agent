@@ -47,6 +47,8 @@ market-ops-agent/
 - **Phase 4:** Replenishment cadence detection, preference memory, and idempotent re-ingestion.
 - **Phase 5:** Offline evaluation harness (`evals/` golden dataset), groundedness checks, deterministic math assertions, and tracing.
 
+Each phase follows an atomic OpenSpec PR cycle: **propose** (`openspec/changes/<name>/`) → **audit & approve** → **implement & verify** → **merge PR to `main`** → **separate archive PR** (`chore/archive-phase-X`, running `openspec archive <name> --yes` to sync delta specs into `openspec/specs/` and move the change to `openspec/changes/archive/`).
+
 ## Technical Documentation
 
 - [System Architecture & AI Patterns](docs/architecture.md) — Layered architecture, Mermaid diagrams, AI engineering patterns, and SDK matrix.
