@@ -32,7 +32,7 @@ We work *incrementally in phases, with **one atomic PR per phase*.
 - Check `openspec --version` first. If `openspec` is not installed, **install it automatically** (`npm install -g @fission-ai/openspec`) and verify with `openspec --version && openspec list --json` (and initialize with `openspec init` if `openspec/` is not yet present).
 - Every phase spec must use the full OpenSpec `spec-driven` artifact set (`proposal.md`, `specs/<capability>/spec.md`, `design.md`, and `tasks.md`), not just a standalone proposal.
 
-Every PR strictly follows this commit discipline:
+Every PR strictly follows this commit discipline (every commit **must** include both a conventional title and a concise, informative commit description body summarizing the key changes — never leave the description empty):
 0. *Branch — `git checkout -b phase-X/<slug>` (from `main`)*
    - Create a dedicated branch for the phase before making Commit 1.
 1. *Commit 1 — docs(spec): propose phase X - <title>*

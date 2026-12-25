@@ -48,7 +48,7 @@ Before starting any phase, kickoff, or spec authoring:
 2. If it is not installed, **install it automatically** (`npm install -g @fission-ai/openspec`) and verify with `openspec --version && openspec list --json`.
 3. Do **not** fall back to ad-hoc standalone `proposal.md` files; every phase must use the full OpenSpec `spec-driven` artifact set (`proposal.md`, `specs/<capability>/spec.md`, `design.md`, and `tasks.md`).
 
-Every phase is delivered as **one atomic PR** following this exact discipline:
+Every phase is delivered as **one atomic PR** following this exact discipline (every commit **must** include both a conventional title and a concise, informative commit description body summarizing the key changes and scope — never leave the description empty):
 
 0. **Sync & Branch — `git checkout -b phase-X/<slug>` (from `main`)**
    - *First phase only:* Ensure `main` has an initial base commit (repo layout, `.gitignore`, `README.md`) before branching.
