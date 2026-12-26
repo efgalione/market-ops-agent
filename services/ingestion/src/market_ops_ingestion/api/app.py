@@ -58,27 +58,20 @@ def _build_default_retriever() -> EvidenceRetrieverProtocol | None:
     if not dsn or not dsn.strip() or not api_key or not api_key.strip():
         return None
 
-    from haystack.utils import Secret
-    from haystack_integrations.document_stores.pgvector import PgvectorDocumentStore
-
-    from market_ops_ingestion.pipelines.adapters import GeminiTextEmbedder
+    from market_ops_ingestion.pipelines.adapters import (
+        GeminiTextEmbedder,
+        create_pgvector_document_store,
+    )
     from market_ops_ingestion.retrieval import (
         HybridEvidenceRetriever,
         PgvectorDenseRetrieverAdapter,
         PgvectorLexicalRetrieverAdapter,
     )
 
-    store = PgvectorDocumentStore(
-        connection_string=Secret.from_token(dsn),
-        table_name=os.getenv("HAYSTACK_TABLE_NAME", "haystack_price_documents"),
-        embedding_dimension=768,
-        vector_function="cosine_similarity",
-        search_strategy="hnsw",
-        create_extension=False,
-        recreate_table=False,
-    )
+    env_var = "DATABASE_URL" if os.getenv("DATABASE_URL") else "PG_CONN_STR"
+    store = create_pgvector_document_store(connection_string_env_var=env_var)
     return HybridEvidenceRetriever(
-        query_embedder=GeminiTextEmbedder(api_key=api_key),
+        embedder=GeminiTextEmbedder(),
         dense_retriever=PgvectorDenseRetrieverAdapter(store),
         lexical_retriever=PgvectorLexicalRetrieverAdapter(store),
     )
