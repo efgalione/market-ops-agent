@@ -56,6 +56,8 @@ Each phase follows an atomic OpenSpec PR cycle: **propose** (`openspec/changes/<
 
 - [System Architecture & AI Patterns](docs/architecture.md) — Layered architecture, Mermaid diagrams, AI engineering patterns, and SDK matrix.
 - [Phase 2A RAG, Architecture & Flow Diagrams](docs/rag-ingestion-diagrams.md) — ER model, protocol-adapter architecture, and ingestion execution sequence.
+- [Phase 2B Hybrid Retrieval Guide](docs/hybrid-retrieval-guide.md) — Dense + BM25 + RRF retrieval flow and local smoke checks.
+- [Phase 3A Analytics & FastAPI Bridge Guide](docs/analytics-api-guide.md) — Deterministic analytics flows, AI patterns, Uvicorn/Postman usage, and SQL verification.
 - [AI Models, Patterns & System Flow](docs/ai-models-and-patterns.md) — Where each Gemini model is used, input/output contracts, real examples, and the deterministic boundary.
 - [Development Workflow (OpenSpec & Atomic PRs)](docs/development-workflow.md) — Branching, commit discipline, and OpenSpec PR gates.
 - [Database Setup & Verification](db/README.md) — Local PostgreSQL + `pgvector` commands and checks.
