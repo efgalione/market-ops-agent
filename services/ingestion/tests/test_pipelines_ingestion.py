@@ -10,6 +10,7 @@ from haystack import Document
 from haystack.document_stores.types import DuplicatePolicy
 
 from market_ops_ingestion.pipelines import (
+    PROMPT_VERSION,
     CanonicalEntityResolver,
     CanonicalItemRecord,
     IngestedObservation,
@@ -196,5 +197,5 @@ def test_ingestion_pipeline_persists_matched_and_indexes_haystack_docs() -> None
     assert doc.meta["merchant"] == "Tienda Inglesa"
     assert doc.meta["unit_price"] == "193.0000"
     assert doc.meta["canonical_unit"] == "l"
-    assert doc.meta["prompt_version"] == "v1"
+    assert doc.meta["prompt_version"] == PROMPT_VERSION
     assert doc.embedding is not None and len(doc.embedding) == 4

@@ -38,7 +38,7 @@ from market_ops_ingestion.pipelines.pipeline import (
     build_observation_document_text,
 )
 from market_ops_ingestion.pipelines.prompts import (
-    EXTRACTION_PROMPT_V1,
+    EXTRACTION_PROMPT_V2,
     PROMPT_VERSION,
     build_extraction_prompt,
 )
@@ -59,7 +59,7 @@ __all__ = [
     "DEFAULT_EXTRACTION_MODEL",
     "DocumentStoreWriter",
     "EntityResolutionError",
-    "EXTRACTION_PROMPT_V1",
+    "EXTRACTION_PROMPT_V2",
     "ExtractedLineItem",
     "ExtractedReceipt",
     "ExtractionResult",
