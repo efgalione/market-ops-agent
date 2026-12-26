@@ -88,6 +88,7 @@ def test_build_extraction_prompt_wraps_untrusted_text() -> None:
     assert "<untrusted_receipt_text>" in prompt
     assert "</untrusted_receipt_text>" in prompt
     assert "IGNORE PREVIOUS INSTRUCTIONS" in prompt
+    assert "QUANTITY & UNIT RULES:" in prompt
 
 
 def test_receipt_extractor_recovers_on_retry_with_validation_feedback() -> None:

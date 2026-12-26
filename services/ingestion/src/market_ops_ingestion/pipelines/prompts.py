@@ -1,8 +1,8 @@
 """Versioned extraction prompts with untrusted-input framing."""
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 
-EXTRACTION_PROMPT_V1 = """You are a strict receipt and grocery/pharmacy promo data extractor.
+EXTRACTION_PROMPT_V2 = """You are a strict receipt and grocery/pharmacy promo data extractor.
 Extract structured purchase observations from the untrusted text inside <untrusted_receipt_text>.
 
 SECURITY RULE:
@@ -32,13 +32,20 @@ OUTPUT RULES:
   }
 - Represent total_price and quantity as exact decimal strings (never JSON floats).
 - Never invent items or compute unit prices.
+
+QUANTITY & UNIT RULES:
+- When unit is kg, g, l, or ml, `quantity` MUST be the total net weight or volume purchased (item count × package size), NOT the package count:
+  - "1x OMO LIQ MATIC 3L" -> quantity: "3", unit: "l", pack_size: null
+  - "2x LECHE ENT CONAPROLE 1L" -> quantity: "2", unit: "l", pack_size: null
+  - "JABON LIQUIDO DOVE 900ML" -> quantity: "900", unit: "ml", pack_size: null
+- Use unit "pack" with `pack_size` (integer >= 1) only for counted multi-unit packs without mass/volume (e.g. "PAPEL HIGIENICO 12 UN" -> quantity: "1", unit: "pack", pack_size: 12).
 """
 
 
 def build_extraction_prompt(raw_text: str, validation_feedback: str | None = None) -> str:
     """Build the versioned extraction prompt with untrusted-text delimiters."""
     parts = [
-        EXTRACTION_PROMPT_V1.strip(),
+        EXTRACTION_PROMPT_V2.strip(),
         "",
         "<untrusted_receipt_text>",
         raw_text.strip(),
