@@ -34,11 +34,13 @@ OUTPUT RULES:
 - Never invent items or compute unit prices.
 
 QUANTITY & UNIT RULES:
-- When unit is kg, g, l, or ml, `quantity` MUST be the total net weight or volume purchased (item count × package size), NOT the package count:
+- When unit is kg, g, l, or ml, `quantity` MUST be the total net weight or volume purchased
+  (item count × package size), NOT the package count:
   - "1x OMO LIQ MATIC 3L" -> quantity: "3", unit: "l", pack_size: null
   - "2x LECHE ENT CONAPROLE 1L" -> quantity: "2", unit: "l", pack_size: null
   - "JABON LIQUIDO DOVE 900ML" -> quantity: "900", unit: "ml", pack_size: null
-- Use unit "pack" with `pack_size` (integer >= 1) only for counted multi-unit packs without mass/volume (e.g. "PAPEL HIGIENICO 12 UN" -> quantity: "1", unit: "pack", pack_size: 12).
+- Use unit "pack" with `pack_size` (integer >= 1) only for counted multi-unit packs without
+  mass/volume (e.g. "PAPEL HIGIENICO 12 UN" -> quantity: "1", unit: "pack", pack_size: 12).
 """
 
 
