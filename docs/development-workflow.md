@@ -9,7 +9,8 @@ Every commit **must** include both a conventional title and a concise, informati
 1. **Sync & Branch:** `git checkout -b phase-X/<slug>` from an up-to-date `main` (confirming the previous phase PR is merged).
 2. **Commit 1 — `docs(spec): propose phase X - <title>`:** OpenSpec change artifacts only (`openspec/changes/<name>/` with `proposal.md`, `specs/`, `design.md`, and `tasks.md`). Pause for explicit user audit and approval before implementing (amend Commit 1 if adjustments are requested).
 3. **Commit 2 — `feat(phase-X): implement <title>`:** Minimal, well-tested implementation satisfying every OpenSpec acceptance criterion.
-4. **Subsequent commits (if needed) — `fix(phase-X): ...`:** Targeted fixes from review, testing, or evals.
+4. **Commit 3 (optional, if applicable) — `test(phase-X): add <feature> smoke test`:** Add a runnable manual smoke test (e.g., under `services/ingestion/examples/`) to verify the phase end-to-end. Ask for explicit user approval before committing.
+5. **Subsequent commits (if needed) — `fix(phase-X)` / `ci(phase-X): ...`:** Targeted fixes from review, testing, CI, or evals.
 
 ## Workspace Skill: `agent-rag-openspec`
 

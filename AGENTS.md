@@ -19,7 +19,8 @@ Every phase is delivered as an atomic PR on a dedicated branch from `main`. **Ne
    - Confirm the previous phase PR and its archive PR are merged into `main`, sync `main`, then create `git checkout -b phase-X/<slug>`.
    - **Commit 1 — `docs(spec): propose phase X - <title>`:** Contains only `openspec/changes/<name>/` artifacts. Pause for user audit/amend (`git commit --amend`) before starting implementation.
    - **Commit 2 — `feat(phase-X): implement <title>`:** Minimal, well-tested implementation satisfying all OpenSpec acceptance criteria. Verify with `uv run pytest -v`, `uv run ruff check .`, `uv run ruff format --check .`, and `openspec validate --all --strict --no-interactive` (zero warnings).
-   - **Commit 3 (if needed) — `fix(phase-X)` / `ci(phase-X)`:** Targeted fixes for CI checks, review, or evals.
+   - **Commit 3 (optional, if applicable) — `test(phase-X): add <feature> smoke test`:** Add a runnable manual smoke test (e.g., under `services/ingestion/examples/`) when the phase introduces end-to-end flows or endpoints. Ask for user approval before committing.
+   - **If needed — `fix(phase-X)` / `ci(phase-X)`:** Targeted fixes for CI checks, review, or evals.
 3. **Post-merge Archive PR (`chore/archive-phase-X`):**
    - After the phase PR is merged into `main`, sync `main` and create `git checkout -b chore/archive-phase-X`.
    - Archive the change (`openspec-archive-change` / `openspec archive`), sync delta specs into `openspec/specs/`, ensure any new main spec has a non-placeholder `## Purpose`, and verify `openspec validate --specs --strict` passes with zero warnings.
