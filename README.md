@@ -75,3 +75,7 @@ Each phase follows an atomic OpenSpec PR cycle: **propose** (`openspec/changes/<
 - [Development Workflow (OpenSpec & Atomic PRs)](docs/development-workflow.md) — Branching, commit discipline, and OpenSpec PR gates.
 - [Database Setup & Verification](db/README.md) — Local PostgreSQL + `pgvector` commands and checks.
 - [Workspace Skill: `agent-rag-openspec`](.agents/skills/agent-rag-openspec/SKILL.md) — Reusable workflow skill for coding agents.
+
+## Credits
+
+This project was implemented at no cost using **Antigravity + VS Code** with **non-paid models** (and with plenty of patience!).
