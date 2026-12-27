@@ -30,6 +30,17 @@ uv run uvicorn market_ops_ingestion.api.app:app --reload
 
 Manual smoke tests are available under `services/ingestion/examples/` (`ingest_smoke.py`, `search_smoke.py`, and `analytics_api_smoke.py`).
 
+### 3. TypeScript Strands Agent CLI
+
+```bash
+cd services/agent
+npm ci
+npm test
+npm run dev -- --prompt "Compare recent yerba mate prices across merchants"
+```
+
+Manual smoke test: `services/agent/examples/agent_cli_smoke.ts` (`npm run smoke`).
+
 ## Tech Stack
 
 - **Python 3.11+:** `uv` / `poetry`, `pydantic`, `pytest`, `ruff`, Haystack (`pgvector-haystack`), FastAPI
@@ -46,7 +57,7 @@ market-ops-agent/
 ├── openspec/                 # Phase specifications, proposals, and acceptance criteria
 ├── services/
 │   ├── ingestion/            # Python: pricing, pipelines, retrieval, analytics, FastAPI bridge, smoke examples
-│   └── agent/                # TypeScript: Strands agent, Zod-validated tools, hooks, HITL (planned — Phase 3B)
+│   └── agent/                # TypeScript: Strands agent CLI, Zod-validated tools, budgets, audit hooks, HITL
 ├── db/                       # SQL schemas, migrations, and seed data
 ├── evals/                    # Golden dataset and offline evaluation scripts (planned — Phase 5)
 └── initial_prompt.md         # Project kickoff prompt and roadmap
@@ -59,7 +70,7 @@ market-ops-agent/
 - [x] **Phase 2A:** Haystack ingestion pipeline, `PgvectorDocumentStore`, strict structured extraction, HNSW indexing, and entity deduplication.
 - [x] **Phase 2B:** Metadata filtering and hybrid retrieval (dense + lexical `tsvector`/BM25 + RRF/reranking).
 - [x] **Phase 3A:** Python deterministic analytics engine (`get_price_history`, `compute_basket_split`, `flag_price_spike`) + FastAPI REST bridge.
-- [ ] **Phase 3B:** TypeScript Strands Agent CLI with bounded Zod tools, context budgets, audit hooks, and HITL gates.
+- [x] **Phase 3B:** TypeScript Strands Agent CLI with bounded Zod tools, context budgets, audit hooks, and HITL gates.
 - [ ] **Phase 4:** Replenishment cadence detection, preference memory, and idempotent re-ingestion.
 - [ ] **Phase 5:** Offline evaluation harness (`evals/` golden dataset), groundedness checks, deterministic math assertions, and tracing.
 
@@ -71,6 +82,7 @@ Each phase follows an atomic OpenSpec PR cycle: **propose** (`openspec/changes/<
 - [Phase 2A RAG, Architecture & Flow Diagrams](docs/rag-ingestion-diagrams.md) — ER model, protocol-adapter architecture, and ingestion execution sequence.
 - [Phase 2B Hybrid Retrieval Guide](docs/hybrid-retrieval-guide.md) — Dense + BM25 + RRF retrieval flow and local smoke checks.
 - [Phase 3A Analytics & FastAPI Bridge Guide](docs/analytics-api-guide.md) — Deterministic analytics flows, AI patterns, Uvicorn/Postman usage, and SQL verification.
+- [Phase 3B Strands Agent CLI Guide](docs/strands-agent-cli-guide.md) — TypeScript Strands Agent CLI, Zod tool guardrails, context budgets, audit hooks, and HITL gate.
 - [AI Models, Patterns & System Flow](docs/ai-models-and-patterns.md) — Where each Gemini model is used, input/output contracts, real examples, and the deterministic boundary.
 - [Development Workflow (OpenSpec & Atomic PRs)](docs/development-workflow.md) — Branching, commit discipline, and OpenSpec PR gates.
 - [Database Setup & Verification](db/README.md) — Local PostgreSQL + `pgvector` commands and checks.

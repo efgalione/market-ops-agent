@@ -34,6 +34,35 @@ jobs:
       - name: Run ruff format check
         run: uv run ruff format --check .
 
+  agent-checks:
+    name: TypeScript Agent Tests, Lint & Typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/agent
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: "services/agent/package-lock.json"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
   openspec-checks:
     name: OpenSpec Strict Validation
     runs-on: ubuntu-latest
