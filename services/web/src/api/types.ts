@@ -115,25 +115,38 @@ export interface BasketSplitItemInput {
   unit: "kg" | "g" | "l" | "ml" | "unit" | "pack";
 }
 
-export interface BasketSplitMerchantAllocation {
+export interface BasketSplitItemAllocation {
+  canonical_item_id: string;
+  canonical_name: string;
   merchant: string;
-  subtotal: string;
-  items: Array<{
-    canonical_name: string;
-    quantity: string;
-    unit: string;
-    unit_price: string;
-    line_total: string;
-  }>;
+  requested_quantity: string;
+  requested_unit: string;
+  unit_price: string;
+  estimated_cost: string;
+  observed_at: string;
+}
+
+export interface UncoveredBasketItem {
+  canonical_item_id: string | null;
+  canonical_name: string | null;
+  requested_quantity: string;
+  requested_unit: string;
+  reason: string;
+}
+
+export interface SingleMerchantBaseline {
+  merchant: string;
+  total_cost: string;
 }
 
 export interface BasketSplitResult {
   currency: string;
+  allocations: BasketSplitItemAllocation[];
+  uncovered_items: UncoveredBasketItem[];
+  merchants_used: string[];
   total_cost: string;
-  single_merchant_baseline_cost: string | null;
-  estimated_savings: string | null;
-  allocations: BasketSplitMerchantAllocation[];
-  unavailable_items: string[];
+  single_merchant_baseline: SingleMerchantBaseline | null;
+  estimated_savings: string;
 }
 
 export interface AuditEvent {

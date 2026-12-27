@@ -1,7 +1,44 @@
 import { useState, type FormEvent } from "react";
 import type { MarketOpsClient } from "../api/client.ts";
-import type { BasketSplitItemInput, BasketSplitResult } from "../api/types.ts";
+import type {
+  BasketSplitItemAllocation,
+  BasketSplitItemInput,
+  BasketSplitResult,
+} from "../api/types.ts";
 import { ErrorBanner } from "./ErrorBanner.tsx";
+
+interface MerchantAllocationGroup {
+  merchant: string;
+  subtotal: string;
+  items: BasketSplitItemAllocation[];
+}
+
+function groupAllocationsByMerchant(
+  allocations: BasketSplitItemAllocation[]
+): MerchantAllocationGroup[] {
+  const groups = new Map<
+    string,
+    { items: BasketSplitItemAllocation[]; subtotal: number }
+  >();
+  for (const item of allocations) {
+    const numericCost = Number(item.estimated_cost) || 0;
+    const existing = groups.get(item.merchant);
+    if (existing) {
+      existing.items.push(item);
+      existing.subtotal += numericCost;
+    } else {
+      groups.set(item.merchant, {
+        items: [item],
+        subtotal: numericCost,
+      });
+    }
+  }
+  return Array.from(groups.entries()).map(([merchant, group]) => ({
+    merchant,
+    subtotal: group.subtotal.toFixed(2),
+    items: group.items,
+  }));
+}
 
 interface BasketSplitViewProps {
   client: MarketOpsClient;
@@ -206,7 +243,7 @@ export function BasketSplitView({ client }: BasketSplitViewProps) {
                 Single-Store Baseline
               </p>
               <p className="font-mono text-2xl font-bold text-slate-700">
-                {result.single_merchant_baseline_cost ?? "—"} {result.currency}
+                {result.single_merchant_baseline?.total_cost ?? "—"} {result.currency}
               </p>
             </div>
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 shadow-xs">
@@ -219,18 +256,23 @@ export function BasketSplitView({ client }: BasketSplitViewProps) {
             </div>
           </div>
 
-          {result.unavailable_items.length > 0 ? (
+          {result.uncovered_items.length > 0 ? (
             <div
               role="status"
               className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
             >
               <span className="font-semibold">Unavailable items: </span>
-              {result.unavailable_items.join(", ")}
+              {result.uncovered_items
+                .map(
+                  (item) =>
+                    item.canonical_name ?? item.canonical_item_id ?? "Unknown item"
+                )
+                .join(", ")}
             </div>
           ) : null}
 
           <div className="grid gap-4 md:grid-cols-2">
-            {result.allocations.map((group) => (
+            {groupAllocationsByMerchant(result.allocations).map((group) => (
               <div
                 key={group.merchant}
                 className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
@@ -250,10 +292,11 @@ export function BasketSplitView({ client }: BasketSplitViewProps) {
                       className="flex items-center justify-between text-slate-700"
                     >
                       <span>
-                        {line.canonical_name} ({line.quantity} {line.unit})
+                        {line.canonical_name} ({line.requested_quantity}{" "}
+                        {line.requested_unit})
                       </span>
                       <span className="font-mono text-slate-900">
-                        {line.line_total} {result.currency}
+                        {line.estimated_cost} {result.currency}
                       </span>
                     </li>
                   ))}
