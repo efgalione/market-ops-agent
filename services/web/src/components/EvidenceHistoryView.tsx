@@ -139,57 +139,59 @@ export function EvidenceHistoryView({ client }: EvidenceHistoryViewProps) {
         <div className="space-y-5 lg:col-span-8">
           <form
             onSubmit={handleSearch}
-            className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-2 lg:grid-cols-5 dark:border-slate-800 dark:bg-slate-900"
+            className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-12 dark:border-slate-800 dark:bg-slate-900"
           >
-            <label className="block text-sm lg:col-span-2">
+            <label className="block text-sm sm:col-span-12 lg:col-span-5">
               <span className="font-medium text-slate-700 dark:text-slate-300">Search Query</span>
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="e.g. yerba mate, whole milk"
-                className="mt-1 block w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="mt-1 block w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800"
               />
             </label>
 
-            <label className="block text-sm">
+            <label className="block text-sm sm:col-span-6 lg:col-span-3">
               <span className="font-medium text-slate-700 dark:text-slate-300">Category</span>
               <input
                 type="text"
                 value={categorySlug}
                 onChange={(e) => setCategorySlug(e.target.value)}
                 placeholder="e.g. alimento"
-                className="mt-1 block w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="mt-1 block w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800"
               />
             </label>
 
-            <label className="block text-sm">
+            <label className="block text-sm sm:col-span-6 lg:col-span-4">
               <span className="font-medium text-slate-700 dark:text-slate-300">Merchant</span>
               <input
                 type="text"
                 value={merchantFilter}
                 onChange={(e) => setMerchantFilter(e.target.value)}
                 placeholder="e.g. Disco"
-                className="mt-1 block w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="mt-1 block w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800"
               />
             </label>
 
-            <div className="flex items-end gap-2">
-              <label className="block w-20 text-sm">
-                <span className="font-medium text-slate-700 dark:text-slate-300">Top K</span>
+            <div className="flex flex-wrap items-end justify-between gap-3 border-t border-slate-100 pt-3 sm:col-span-12 dark:border-slate-800">
+              <label className="block w-24 shrink-0 text-sm">
+                <span className="whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">
+                  Top K
+                </span>
                 <input
                   type="number"
                   min={1}
                   max={20}
                   value={topK}
                   onChange={(e) => setTopK(Number(e.target.value))}
-                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-slate-50/50 px-2 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800"
                 />
               </label>
               <button
                 type="submit"
                 disabled={searchLoading}
-                className="flex-1 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+                className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
               >
                 {searchLoading ? "Searching..." : "Search"}
               </button>
@@ -245,7 +247,7 @@ export function EvidenceHistoryView({ client }: EvidenceHistoryViewProps) {
                   value={historyItemName}
                   onChange={(e) => setHistoryItemName(e.target.value)}
                   placeholder="Canonical item name"
-                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800"
                 />
               </label>
               <button
