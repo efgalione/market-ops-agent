@@ -59,7 +59,7 @@ market-ops-agent/
 │   ├── ingestion/            # Python: pricing, pipelines, retrieval, analytics, FastAPI bridge, smoke examples
 │   └── agent/                # TypeScript: Strands agent CLI, Zod-validated tools, budgets, audit hooks, HITL
 ├── db/                       # SQL schemas, migrations, and seed data
-├── evals/                    # Golden dataset and offline evaluation scripts (planned — Phase 5)
+├── evals/                    # Golden dataset, offline evaluation harness, and JSONL tracing
 └── initial_prompt.md         # Project kickoff prompt and roadmap
 ```
 
@@ -71,8 +71,8 @@ market-ops-agent/
 - [x] **Phase 2B:** Metadata filtering and hybrid retrieval (dense + lexical `tsvector`/BM25 + RRF/reranking).
 - [x] **Phase 3A:** Python deterministic analytics engine (`get_price_history`, `compute_basket_split`, `flag_price_spike`) + FastAPI REST bridge.
 - [x] **Phase 3B:** TypeScript Strands Agent CLI with bounded Zod tools, context budgets, audit hooks, and HITL gates.
-- [ ] **Phase 4:** Replenishment cadence detection, preference memory, and idempotent re-ingestion.
-- [ ] **Phase 5:** Offline evaluation harness (`evals/` golden dataset), groundedness checks, deterministic math assertions, and tracing.
+- [x] **Phase 4:** Replenishment cadence detection, preference memory, and idempotent re-ingestion.
+- [x] **Phase 5:** Offline evaluation harness (`evals/` golden dataset), groundedness checks, deterministic math assertions, and tracing.
 - [ ] **Phase 6:** React User UI/UX (`services/web/`) for receipt/promo ingestion, unit-price search & history views, basket split visualization, and HITL confirmation flows.
 
 Each phase follows an atomic OpenSpec PR cycle:
@@ -94,6 +94,7 @@ Each phase follows an atomic OpenSpec PR cycle:
 - [Phase 3A Analytics & FastAPI Bridge Guide](docs/analytics-api-guide.md) — Deterministic analytics flows, AI patterns, Uvicorn/Postman usage, and SQL verification.
 - [Phase 3B Strands Agent CLI Guide](docs/strands-agent-cli-guide.md) — TypeScript Strands Agent CLI, Zod tool guardrails, context budgets, audit hooks, and HITL gate.
 - [Phase 4 Cadence, Preference Memory & Idempotency Guide](docs/cadence-and-preference-memory-guide.md) — SHA-256 `content_hash` deduplication, deterministic cadence math, and HITL-gated preference memory.
+- [Phase 5 Offline Evals & Tracing Guide](docs/offline-evals-and-tracing-guide.md) — 30-case golden dataset, deterministic math/RAG regression gates, and `X-Trace-Id` correlation.
 - [AI Models, Patterns & System Flow](docs/ai-models-and-patterns.md) — Where each Gemini model is used, input/output contracts, real examples, and the deterministic boundary.
 - [Development Workflow (OpenSpec & Atomic PRs)](docs/development-workflow.md) — Branching, commit discipline, and OpenSpec PR gates.
 - [Database Setup & Verification](db/README.md) — Local PostgreSQL + `pgvector` commands and checks.

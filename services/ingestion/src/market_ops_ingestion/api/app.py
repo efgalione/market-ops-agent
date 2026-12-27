@@ -2,7 +2,7 @@
 
 import os
 from typing import Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
@@ -144,6 +144,16 @@ def create_app(
         title="Market Ops Analytics & RAG Bridge",
         version="0.1.0",
     )
+
+    @app.middleware("http")
+    async def _trace_id_middleware(request: Request, call_next):
+        incoming = request.headers.get("X-Trace-Id", "").strip()
+        trace_id = incoming or str(uuid4())
+        request.state.trace_id = trace_id
+        response = await call_next(request)
+        response.headers["X-Trace-Id"] = trace_id
+        return response
+
     app.state.analytics_repository = (
         analytics_repository
         if analytics_repository is not None

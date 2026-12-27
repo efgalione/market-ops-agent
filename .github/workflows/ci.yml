@@ -120,3 +120,37 @@ jobs:
 
       - name: Validate OpenSpec (strict, no warnings allowed)
         run: openspec validate --all --strict --no-interactive
+
+  evals-checks:
+    name: Offline Evals & Tracing Checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: evals
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Run evals unit tests with coverage (90% threshold)
+        run: uv run pytest -v --cov
+
+      - name: Run ruff lint check on evals
+        run: uv run ruff check .
+
+      - name: Run ruff format check on evals
+        run: uv run ruff format --check .
+
+      - name: Run offline golden evaluation suite
+        run: uv run python run_evals.py --mode offline
+
+      - name: Run Tier 2 LLM-judge evaluation suite (when GEMINI_API_KEY is set)
+        if: env.GEMINI_API_KEY != ''
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HAYSTACK_TELEMETRY_ENABLED: "False"
+        run: uv run python run_evals.py --mode offline --judge
