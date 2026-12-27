@@ -72,7 +72,7 @@ export function createMarketOpsTools(deps: ToolFactoryDeps) {
   const searchPriceEvidence = tool({
     name: "search_price_evidence",
     description:
-      "Search historical receipt and promo price evidence using hybrid dense + lexical RAG with metadata and temporal filtering.",
+      "Search historical receipt and promo price evidence using hybrid dense + lexical RAG. Put category_slugs, merchants, channels, currency, or as_of inside the nested `filters` object.",
     inputSchema: SearchPriceEvidenceInputSchema,
     callback: async (rawInput) => {
       const parsed = SearchPriceEvidenceInputSchema.safeParse(rawInput);

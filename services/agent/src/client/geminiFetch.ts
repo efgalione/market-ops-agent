@@ -1,13 +1,12 @@
 /**
  * Fetch wrapper for Gemini's OpenAI-compatible SSE endpoint.
  *
- * Gemini's OpenAI-compatible streaming endpoint has two quirks with `@strands-agents/sdk/openai`:
+ * Gemini 2.5 Flash's OpenAI-compatible endpoint has three quirks with `@strands-agents/sdk/openai`:
  * 1. It omits `index` on `delta.tool_calls` items (causing `received tool call with invalid index`).
- * 2. It often emits `finish_reason: "stop"` instead of `"tool_calls"` after streaming tool calls,
+ * 2. It emits `finish_reason: "stop"` instead of `"tool_calls"` after streaming tool calls,
  *    causing the Strands Agent loop to treat the turn as `endTurn` without executing tools.
- *
- * This wrapper backfills missing numeric `index` values and rewrites `finish_reason: "stop"`
- * to `"tool_calls"` whenever tool calls were emitted in the same SSE response.
+ * 3. It returns `extra_content.google.thought_signature` on `tool_calls` and requires that exact
+ *    `extra_content` to be echoed back on subsequent turns' assistant `tool_calls` messages.
  */
 
 export interface GeminiSseStreamState {
@@ -16,7 +15,8 @@ export interface GeminiSseStreamState {
 
 export function patchGeminiSseLine(
   line: string,
-  state: GeminiSseStreamState = { sawToolCalls: false }
+  state: GeminiSseStreamState = { sawToolCalls: false },
+  extraContentByToolCallId?: Map<string, unknown>
 ): string {
   if (!line.startsWith("data:")) {
     return line;
@@ -47,9 +47,17 @@ export function patchGeminiSseLine(
       state.sawToolCalls = true;
       for (let i = 0; i < toolCalls.length; i += 1) {
         const tc = toolCalls[i];
-        if (tc && typeof tc.index !== "number") {
+        if (!tc) continue;
+        if (typeof tc.index !== "number") {
           tc.index = i;
           modified = true;
+        }
+        if (
+          extraContentByToolCallId &&
+          typeof tc.id === "string" &&
+          tc.extra_content !== undefined
+        ) {
+          extraContentByToolCallId.set(tc.id, tc.extra_content);
         }
       }
     }
@@ -65,11 +73,63 @@ export function patchGeminiSseLine(
   }
 }
 
+export function injectThoughtSignaturesIntoRequest(
+  body: BodyInit | null | undefined,
+  extraContentByToolCallId: Map<string, unknown>
+): BodyInit | null | undefined {
+  if (typeof body !== "string" || extraContentByToolCallId.size === 0) {
+    return body;
+  }
+
+  try {
+    const parsed = JSON.parse(body) as {
+      messages?: Array<{
+        role?: string;
+        tool_calls?: Array<Record<string, unknown>>;
+      }>;
+    };
+
+    if (!Array.isArray(parsed.messages)) {
+      return body;
+    }
+
+    let modified = false;
+    for (const msg of parsed.messages) {
+      if (msg.role === "assistant" && Array.isArray(msg.tool_calls)) {
+        for (const tc of msg.tool_calls) {
+          if (typeof tc.id === "string" && tc.extra_content === undefined) {
+            const extra = extraContentByToolCallId.get(tc.id);
+            if (extra !== undefined) {
+              tc.extra_content = extra;
+              modified = true;
+            }
+          }
+        }
+      }
+    }
+
+    return modified ? JSON.stringify(parsed) : body;
+  } catch {
+    return body;
+  }
+}
+
 export function createGeminiCompatibleFetch(
   baseFetch: typeof fetch = fetch
 ): typeof fetch {
+  const extraContentByToolCallId = new Map<string, unknown>();
+
   return async (input, init) => {
-    const response = await baseFetch(input, init);
+    const patchedBody = injectThoughtSignaturesIntoRequest(
+      init?.body,
+      extraContentByToolCallId
+    );
+    const nextInit: RequestInit | undefined =
+      init && patchedBody !== undefined && patchedBody !== init.body
+        ? { ...init, body: patchedBody }
+        : init;
+
+    const response = await baseFetch(input, nextInit);
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.includes("text/event-stream") || !response.body) {
       return response;
@@ -88,7 +148,11 @@ export function createGeminiCompatibleFetch(
           buffer = lines.pop() ?? "";
           if (lines.length > 0) {
             const patched =
-              lines.map((l) => patchGeminiSseLine(l, state)).join("\n") + "\n";
+              lines
+                .map((l) =>
+                  patchGeminiSseLine(l, state, extraContentByToolCallId)
+                )
+                .join("\n") + "\n";
             controller.enqueue(encoder.encode(patched));
           }
         },
@@ -96,7 +160,9 @@ export function createGeminiCompatibleFetch(
           buffer += decoder.decode();
           if (buffer.length > 0) {
             controller.enqueue(
-              encoder.encode(patchGeminiSseLine(buffer, state))
+              encoder.encode(
+                patchGeminiSseLine(buffer, state, extraContentByToolCallId)
+              )
             );
           }
         },

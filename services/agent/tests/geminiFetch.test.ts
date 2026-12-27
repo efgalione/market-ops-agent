@@ -32,23 +32,53 @@ describe("Gemini SSE tool_call patcher", () => {
     expect(patchGeminiSseLine(stopLine, state)).toBe(stopLine);
   });
 
-  it("transforms text/event-stream responses in createGeminiCompatibleFetch", async () => {
+  it("transforms text/event-stream responses and re-injects thought_signature on next request", async () => {
     const sseBody =
-      'data: {"choices":[{"delta":{"tool_calls":[{"id":"call_1","type":"function","function":{"name":"get_price_history","arguments":"{}"}}]}}]}\n\n' +
+      'data: {"choices":[{"delta":{"tool_calls":[{"id":"call_1","type":"function","extra_content":{"google":{"thought_signature":"sig_abc"}},"function":{"name":"get_price_history","arguments":"{}"}}]}}]}\n\n' +
       'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n' +
       "data: [DONE]\n\n";
 
-    const wrappedFetch = createGeminiCompatibleFetch(async () => {
-      return new Response(sseBody, {
+    let capturedSecondBody: string | undefined;
+    let callCount = 0;
+
+    const wrappedFetch = createGeminiCompatibleFetch(async (_input, init) => {
+      callCount += 1;
+      if (callCount === 1) {
+        return new Response(sseBody, {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        });
+      }
+      capturedSecondBody = typeof init?.body === "string" ? init.body : undefined;
+      return new Response('data: {"choices":[{"delta":{"content":"done"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n', {
         status: 200,
         headers: { "content-type": "text/event-stream" },
       });
     });
 
-    const res = await wrappedFetch("https://example.test/chat/completions");
-    const output = await res.text();
+    const res1 = await wrappedFetch("https://example.test/chat/completions", {
+      method: "POST",
+      body: JSON.stringify({ messages: [{ role: "user", content: "hi" }] }),
+    });
+    const output = await res1.text();
     expect(output).toContain('"index":0');
     expect(output).toContain('"finish_reason":"tool_calls"');
     expect(output).toContain("data: [DONE]");
+
+    await wrappedFetch("https://example.test/chat/completions", {
+      method: "POST",
+      body: JSON.stringify({
+        messages: [
+          {
+            role: "assistant",
+            tool_calls: [
+              { id: "call_1", type: "function", function: { name: "get_price_history", arguments: "{}" } },
+            ],
+          },
+        ],
+      }),
+    });
+
+    expect(capturedSecondBody).toContain('"thought_signature":"sig_abc"');
   });
 });
