@@ -186,17 +186,203 @@ function createMockClient(
 }
 
 describe("Market Ops React UI", () => {
+  it("defaults to Agent & HITL tab with expected navigation order", () => {
+    const client = createMockClient();
+    render(<App client={client} />);
+
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const buttons = Array.from(nav.querySelectorAll("button")).map(
+      (btn) => btn.textContent?.replace(/AI$/, "").trim() ?? ""
+    );
+    expect(buttons).toEqual([
+      "Agent & HITL",
+      "Basket Split",
+      "Ingest",
+      "Evidence & History",
+    ]);
+    expect(
+      screen.getByRole("button", { name: "Agent & HITL" })
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("toggles between light and dark mode and persists preference", async () => {
+    const user = userEvent.setup();
+    window.localStorage.clear();
+    document.documentElement.classList.remove("dark");
+
+    const client = createMockClient();
+    render(<App client={client} />);
+
+    const toDarkBtn = screen.getByRole("button", {
+      name: "Switch to dark mode",
+    });
+    await user.click(toDarkBtn);
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(window.localStorage.getItem("market-ops-theme")).toBe("dark");
+
+    const toLightBtn = screen.getByRole("button", {
+      name: "Switch to light mode",
+    });
+    await user.click(toLightBtn);
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    expect(window.localStorage.getItem("market-ops-theme")).toBe("light");
+  });
+
+  it("auto-scrolls agent conversation feed and handles storage/clipboard errors gracefully", async () => {
+    const user = userEvent.setup();
+    const getItemSpy = vi
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(() => {
+        throw new Error("SecurityError");
+      });
+    const setItemSpy = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("SecurityError");
+      });
+    const writeText = vi.fn().mockRejectedValue(new Error("NotAllowedError"));
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const client = createMockClient({
+      askAgent: vi.fn().mockResolvedValue({
+        traceId: "trace-scroll-1",
+        data: {
+          status: "completed",
+          answer: "Milk prices checked.",
+          traceId: "trace-scroll-1",
+          auditEvents: [],
+        },
+      }),
+    });
+
+    render(<App client={client} />);
+
+    // Theme toggle still works even when localStorage throws
+    await user.click(screen.getByRole("button", { name: "Switch to dark mode" }));
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+
+    const feed = screen.getByLabelText("Agent conversation");
+    Object.defineProperty(feed, "scrollHeight", {
+      value: 640,
+      configurable: true,
+    });
+
+    await user.type(screen.getByLabelText("Agent prompt"), "Check milk");
+    await user.click(screen.getByRole("button", { name: "Ask Agent" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Milk prices checked.")).toBeInTheDocument();
+    });
+    expect(feed.scrollTop).toBe(640);
+
+    // Clipboard rejection does not throw unhandled error
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+    expect(writeText).toHaveBeenCalledWith("trace-scroll-1");
+
+    getItemSpy.mockRestore();
+    setItemSpy.mockRestore();
+  });
+
+  it("supports presets, scope inspector, telemetry rail, and session reset in Agent view", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const client = createMockClient({
+      askAgent: vi
+        .fn()
+        .mockResolvedValueOnce({
+          traceId: "trace-ro-1",
+          data: {
+            status: "completed",
+            answer: "Yerba Mate is cheapest at Disco (230 UYU/kg).",
+            traceId: "trace-ro-1",
+            auditEvents: [
+              {
+                timestamp: "2026-12-27T12:00:00Z",
+                event_type: "tool_call",
+                tool_name: "search_price_evidence",
+                status: "ok",
+                duration_ms: 18,
+              },
+            ],
+          },
+        })
+        .mockResolvedValueOnce({
+          traceId: "trace-ro-2",
+          data: {
+            status: "completed",
+            answer: "Whole Milk UHT cadence is weekly.",
+            traceId: "trace-ro-2",
+            auditEvents: [],
+          },
+        }),
+    });
+
+    render(<App client={client} />);
+
+    // Toggle scope & guardrails tool list
+    await user.click(screen.getByRole("button", { name: "View tools" }));
+    expect(screen.getByText("search_price_evidence")).toBeInTheDocument();
+    expect(screen.getByText("confirm_basket_plan")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Hide tools" }));
+
+    // Use a quick-start preset and submit
+    await user.click(
+      screen.getByRole("button", { name: /Compare Yerba Mate/ })
+    );
+    await user.click(screen.getByRole("button", { name: "Ask Agent" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Yerba Mate is cheapest at Disco (230 UYU/kg).")
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText("1 tool • 18ms")).toBeInTheDocument();
+    expect(screen.getByText("1 calls")).toBeInTheDocument();
+
+    // Copy Trace ID
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+    expect(writeText).toHaveBeenCalledWith("trace-ro-1");
+
+    // Second turn adds to session history
+    await user.click(
+      screen.getByRole("button", { name: /Check Milk Cadence/ })
+    );
+    await user.click(screen.getByRole("button", { name: "Ask Agent" }));
+    await waitFor(() => {
+      expect(
+        screen.getByText("Whole Milk UHT cadence is weekly.")
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText("Session History (1 earlier)")).toBeInTheDocument();
+
+    // Reset session
+    await user.click(screen.getByRole("button", { name: "Reset Session" }));
+    expect(
+      screen.getByText("Ready to orchestrate your household market ops")
+    ).toBeInTheDocument();
+  });
+
   it("validates empty ingest input and renders ingestion summary", async () => {
     const user = userEvent.setup();
     const client = createMockClient();
     render(<App client={client} />);
 
+    await user.click(screen.getByRole("button", { name: "Ingest" }));
     await user.click(screen.getByRole("button", { name: "Ingest Observation" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Please enter receipt or promo text"
     );
     expect(client.ingestText).not.toHaveBeenCalled();
 
+    await user.click(screen.getByRole("button", { name: "Ingest" }));
     await user.selectOptions(screen.getByLabelText("Source Type"), "promo");
     await user.type(screen.getByLabelText("Merchant (optional)"), "Tienda Inglesa");
     await user.type(screen.getByLabelText("Valid From (optional)"), "2026-12-27");
@@ -332,6 +518,7 @@ describe("Market Ops React UI", () => {
     });
     render(<App client={client} />);
 
+    await user.click(screen.getByRole("button", { name: "Ingest" }));
     await user.selectOptions(screen.getByLabelText("Source Type"), "promo");
     await user.type(screen.getByLabelText("Merchant (optional)"), "Tienda Inglesa");
     await user.type(screen.getByLabelText("Valid From (optional)"), "2026-12-27");
