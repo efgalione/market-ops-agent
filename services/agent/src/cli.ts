@@ -2,6 +2,7 @@
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { createMarketOpsAgent } from "./agent.js";
+import { ansi } from "./ui/ansi.js";
 
 function parsePromptFlag(argv: readonly string[]): string | undefined {
   const index = argv.indexOf("--prompt");
@@ -23,14 +24,16 @@ async function runCli(): Promise<void> {
   }
 
   stdout.write(
-    `Market Ops Agent CLI (model=${config.geminiModel}, bridge=${config.apiBaseUrl})\n`
+    `${ansi.bold(ansi.cyan("Market Ops Agent CLI"))} ${ansi.dim(`(model=${config.geminiModel}, bridge=${config.apiBaseUrl})`)}\n`
   );
-  stdout.write("Type your question, or 'exit' / 'quit' to stop.\n\n");
+  stdout.write(
+    `${ansi.dim("Type your question, or 'exit' / 'quit' to stop.")}\n\n`
+  );
 
   const rl = createInterface({ input: stdin, output: stdout });
   try {
     while (true) {
-      const line = await rl.question("you> ");
+      const line = await rl.question(`${ansi.bold(ansi.cyan("you>"))} `);
       const trimmed = line.trim();
       if (!trimmed) {
         continue;
@@ -39,7 +42,9 @@ async function runCli(): Promise<void> {
         break;
       }
       const result = await agent.invoke(trimmed);
-      stdout.write(`\nagent> ${result.toString()}\n\n`);
+      stdout.write(
+        `\n${ansi.bold(ansi.green("agent>"))} ${result.toString()}\n\n`
+      );
     }
   } finally {
     rl.close();
@@ -48,7 +53,7 @@ async function runCli(): Promise<void> {
 
 runCli().catch((err) => {
   process.stderr.write(
-    `Fatal CLI error: ${err instanceof Error ? err.message : String(err)}\n`
+    `${ansi.red("Fatal CLI error:")} ${err instanceof Error ? err.message : String(err)}\n`
   );
   process.exitCode = 1;
 });

@@ -1,5 +1,6 @@
 import { createInterface } from "node:readline/promises";
 import { stdin as defaultInput, stdout as defaultOutput } from "node:process";
+import { ansi } from "../ui/ansi.js";
 
 /**
  * Human-in-the-Loop (HITL) confirmation gate for state-mutating or plan-commitment actions.
@@ -26,11 +27,13 @@ export function createCliHitlPrompter(): HitlPrompter {
 
     try {
       defaultOutput.write(
-        `\n[HITL CONFIRMATION REQUIRED] Action: ${request.actionName}\n` +
-          `Summary: ${request.summary}\n` +
-          `Details: ${JSON.stringify(request.details)}\n`
+        `\n${ansi.bold(ansi.yellow("[HITL CONFIRMATION REQUIRED]"))} ${ansi.bold("Action:")} ${request.actionName}\n` +
+          `${ansi.bold("Summary:")} ${request.summary}\n` +
+          `${ansi.dim(`Details: ${JSON.stringify(request.details)}`)}\n`
       );
-      const answer = await rl.question("Approve this action? (y/N): ");
+      const answer = await rl.question(
+        `${ansi.cyan("Approve this action? (y/N):")} `
+      );
       const normalized = answer.trim().toLowerCase();
       return normalized === "y" || normalized === "yes";
     } finally {

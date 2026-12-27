@@ -1,6 +1,7 @@
 import { Agent, type BaseModelConfig, type Model } from "@strands-agents/sdk";
 import { OpenAIModel } from "@strands-agents/sdk/openai";
 import { BridgeClient } from "./client/bridgeClient.js";
+import { createGeminiCompatibleFetch } from "./client/geminiFetch.js";
 import { loadAgentConfig, type AgentConfig } from "./config.js";
 import { AuditLogger, type AuditSink } from "./hooks/auditHook.js";
 import { createCliHitlPrompter, type HitlPrompter } from "./hooks/hitlGate.js";
@@ -31,6 +32,7 @@ export function createDefaultGeminiModel(config: AgentConfig): OpenAIModel {
     modelId: config.geminiModel,
     clientConfig: {
       baseURL: GEMINI_OPENAI_BASE_URL,
+      fetch: createGeminiCompatibleFetch(),
     },
   });
 }
