@@ -100,4 +100,7 @@ Each phase follows an atomic OpenSpec PR cycle:
 
 ## Credits
 
-This project was implemented at no cost using **Antigravity + VS Code** with **non-paid models** (and with plenty of patience!).
+This project was implemented at no cost using **Antigravity + VS Code** on Google's **free-tier quota** (with limited quota that required plenty of patience waiting between runs):
+
+- **Model:** Gemini Hydrogen (thinking effort: medium)
+- **Permissions:** Auto
