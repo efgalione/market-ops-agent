@@ -30,16 +30,28 @@ uv run uvicorn market_ops_ingestion.api.app:app --reload
 
 Manual smoke tests are available under `services/ingestion/examples/` (`ingest_smoke.py`, `search_smoke.py`, and `analytics_api_smoke.py`).
 
-### 3. TypeScript Strands Agent CLI
+### 3. TypeScript Strands Agent CLI & HTTP Server
 
 ```bash
 cd services/agent
 npm ci
 npm test
 npm run dev -- --prompt "Compare recent yerba mate prices across merchants"
+npm run dev:serve   # HTTP server on port 3001 for the React UI
 ```
 
 Manual smoke test: `services/agent/examples/agent_cli_smoke.ts` (`npm run smoke`).
+
+### 4. React + Tailwind CSS Web UI
+
+```bash
+cd services/web
+npm ci
+npm run test:coverage
+npm run dev         # Vite dev server on http://127.0.0.1:5173
+```
+
+Manual smoke check: `services/web/examples/web_ui_smoke.mjs` (`npm run smoke`).
 
 ## Tech Stack
 
@@ -57,7 +69,8 @@ market-ops-agent/
 ├── openspec/                 # Phase specifications, proposals, and acceptance criteria
 ├── services/
 │   ├── ingestion/            # Python: pricing, pipelines, retrieval, analytics, FastAPI bridge, smoke examples
-│   └── agent/                # TypeScript: Strands agent CLI, Zod-validated tools, budgets, audit hooks, HITL
+│   ├── agent/                # TypeScript: Strands agent CLI & HTTP server, Zod tools, budgets, audit hooks, HITL
+│   └── web/                  # React + TypeScript + Tailwind CSS UI/UX (Ingest, Evidence, Basket Split, HITL)
 ├── db/                       # SQL schemas, migrations, and seed data
 ├── evals/                    # Golden dataset, offline evaluation harness, and JSONL tracing
 └── initial_prompt.md         # Project kickoff prompt and roadmap
@@ -73,7 +86,7 @@ market-ops-agent/
 - [x] **Phase 3B:** TypeScript Strands Agent CLI with bounded Zod tools, context budgets, audit hooks, and HITL gates.
 - [x] **Phase 4:** Replenishment cadence detection, preference memory, and idempotent re-ingestion.
 - [x] **Phase 5:** Offline evaluation harness (`evals/` golden dataset), groundedness checks, deterministic math assertions, and tracing.
-- [ ] **Phase 6:** React + Tailwind CSS User UI/UX (`services/web/`) for receipt/promo ingestion, unit-price search & history views, basket split visualization, and HITL confirmation flows.
+- [x] **Phase 6:** React + Tailwind CSS User UI/UX (`services/web/`) for receipt/promo ingestion, unit-price search & history views, basket split visualization, and HITL confirmation flows.
 
 Each phase follows an atomic OpenSpec PR cycle:
 
@@ -95,6 +108,7 @@ Each phase follows an atomic OpenSpec PR cycle:
 - [Phase 3B Strands Agent CLI Guide](docs/strands-agent-cli-guide.md) — TypeScript Strands Agent CLI, Zod tool guardrails, context budgets, audit hooks, and HITL gate.
 - [Phase 4 Cadence, Preference Memory & Idempotency Guide](docs/cadence-and-preference-memory-guide.md) — SHA-256 `content_hash` deduplication, deterministic cadence math, and HITL-gated preference memory.
 - [Phase 5 Offline Evals & Tracing Guide](docs/offline-evals-and-tracing-guide.md) — 30-case golden dataset, deterministic math/RAG regression gates, and `X-Trace-Id` correlation.
+- [Phase 6 React + Tailwind CSS Web UI Guide](docs/web-ui-guide.md) — Vite + React + Tailwind CSS views, Vite proxy setup, `POST /v1/ingest`, and async browser HITL flow.
 - [AI Models, Patterns & System Flow](docs/ai-models-and-patterns.md) — Where each Gemini model is used, input/output contracts, real examples, and the deterministic boundary.
 - [Development Workflow (OpenSpec & Atomic PRs)](docs/development-workflow.md) — Branching, commit discipline, and OpenSpec PR gates.
 - [Database Setup & Verification](db/README.md) — Local PostgreSQL + `pgvector` commands and checks.
