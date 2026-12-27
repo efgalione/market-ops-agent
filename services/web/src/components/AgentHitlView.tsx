@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { MarketOpsClient } from "../api/client.ts";
 import type { AgentAskResponse, AuditEvent } from "../api/types.ts";
 import { ErrorBanner } from "./ErrorBanner.tsx";
@@ -144,6 +144,13 @@ export function AgentHitlView({ client }: AgentHitlViewProps) {
   const [history, setHistory] = useState<ConversationTurn[]>([]);
   const [copiedTraceId, setCopiedTraceId] = useState<string | null>(null);
   const [showScopeDetails, setShowScopeDetails] = useState(false);
+  const feedRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (feedRef.current) {
+      feedRef.current.scrollTop = feedRef.current.scrollHeight;
+    }
+  }, [response, decisionNote, loading]);
 
   const hud = getHudMeta(loading, response, decisionNote);
   const activeStage = getPipelineStageIndex(hud.state);
@@ -229,9 +236,13 @@ export function AgentHitlView({ client }: AgentHitlViewProps) {
 
   async function handleCopyTrace(traceId: string) {
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(traceId);
-      setCopiedTraceId(traceId);
-      setTimeout(() => setCopiedTraceId(null), 1500);
+      try {
+        await navigator.clipboard.writeText(traceId);
+        setCopiedTraceId(traceId);
+        setTimeout(() => setCopiedTraceId(null), 1500);
+      } catch {
+        // Clipboard write unavailable or denied; ignore silently.
+      }
     }
   }
 
@@ -326,6 +337,7 @@ export function AgentHitlView({ client }: AgentHitlViewProps) {
         <div className="flex flex-col gap-4 lg:col-span-8">
           {/* Scrollable Agent Conversation & Response Area */}
           <div
+            ref={feedRef}
             aria-label="Agent conversation"
             className="max-h-[32rem] space-y-4 overflow-y-auto pr-1"
           >

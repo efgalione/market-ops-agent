@@ -228,6 +228,64 @@ describe("Market Ops React UI", () => {
     expect(window.localStorage.getItem("market-ops-theme")).toBe("light");
   });
 
+  it("auto-scrolls agent conversation feed and handles storage/clipboard errors gracefully", async () => {
+    const user = userEvent.setup();
+    const getItemSpy = vi
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(() => {
+        throw new Error("SecurityError");
+      });
+    const setItemSpy = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("SecurityError");
+      });
+    const writeText = vi.fn().mockRejectedValue(new Error("NotAllowedError"));
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const client = createMockClient({
+      askAgent: vi.fn().mockResolvedValue({
+        traceId: "trace-scroll-1",
+        data: {
+          status: "completed",
+          answer: "Milk prices checked.",
+          traceId: "trace-scroll-1",
+          auditEvents: [],
+        },
+      }),
+    });
+
+    render(<App client={client} />);
+
+    // Theme toggle still works even when localStorage throws
+    await user.click(screen.getByRole("button", { name: "Switch to dark mode" }));
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+
+    const feed = screen.getByLabelText("Agent conversation");
+    Object.defineProperty(feed, "scrollHeight", {
+      value: 640,
+      configurable: true,
+    });
+
+    await user.type(screen.getByLabelText("Agent prompt"), "Check milk");
+    await user.click(screen.getByRole("button", { name: "Ask Agent" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Milk prices checked.")).toBeInTheDocument();
+    });
+    expect(feed.scrollTop).toBe(640);
+
+    // Clipboard rejection does not throw unhandled error
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+    expect(writeText).toHaveBeenCalledWith("trace-scroll-1");
+
+    getItemSpy.mockRestore();
+    setItemSpy.mockRestore();
+  });
+
   it("supports presets, scope inspector, telemetry rail, and session reset in Agent view", async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);

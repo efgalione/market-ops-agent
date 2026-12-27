@@ -21,8 +21,13 @@ function getInitialTheme(): ThemeMode {
   if (typeof window === "undefined") {
     return "light";
   }
-  const stored = window.localStorage?.getItem(THEME_STORAGE_KEY);
-  return stored === "dark" ? "dark" : "light";
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY) === "dark"
+      ? "dark"
+      : "light";
+  } catch {
+    return "light";
+  }
 }
 
 interface AppProps {
@@ -39,7 +44,11 @@ export function App({ client }: AppProps) {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
-    window.localStorage?.setItem(THEME_STORAGE_KEY, theme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Storage unavailable or blocked; keep in-memory theme state.
+    }
   }, [theme]);
 
   const isDark = theme === "dark";
