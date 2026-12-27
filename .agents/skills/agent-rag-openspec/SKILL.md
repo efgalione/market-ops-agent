@@ -37,6 +37,7 @@ Adapt the phases and technologies to fit the project's domain:
 - **Phase 3B — Agent Harness & Guardrails:** Bounded, schema-validated tools, context/row budgets, versioned system prompts, resilient execution (timeouts, retries, graceful "insufficient evidence" fallback), audit logging hooks, and HITL approval gates.
 - **Phase 4 — Longitudinal State & Idempotency:** Interval/cadence modeling, long-term preference memory, and idempotent re-ingestion (content hashing / upserts).
 - **Phase 5 — Offline Evaluation & Tracing:** Golden dataset in `evals/`, automated RAG groundedness & faithfulness checks, deterministic math/logic regression assertions, and end-to-end tracing.
+- **Phase 6 — React User UI/UX:** Interactive React frontend (`services/web/`) for input ingestion, evidence search & unit-price history views, basket split visualization, and Human-in-the-Loop (HITL) confirmation flows.
 
 ---
 
@@ -58,9 +59,9 @@ Every phase is delivered as **one atomic PR** following this exact discipline (e
    - **Audit & Amend Gate:** After Commit 1 is created, pause so the user can audit the OpenSpec artifacts. If adjustments are requested, update the artifacts and amend Commit 1 (`git commit --amend`). Do **not** start implementation or create Commit 2 until the user explicitly approves the audited Commit 1.
 2. **Commit 2 — `feat(phase-X): implement <title>`**
    - Minimal, well-tested implementation satisfying every OpenSpec acceptance criterion.
-   - Run the CI verification checks as part of the phase workflow: unit tests (`uv run pytest -v`), lint (`uv run ruff check .`), formatting (`uv run ruff format --check .`), and strict OpenSpec validation (`openspec validate --all --strict --no-interactive`, no warnings allowed).
+   - Run the CI verification checks as part of the phase workflow: unit tests with 90% coverage threshold (`uv run pytest -v --cov`, `npm run test:coverage`), lint (`uv run ruff check .`, `npm run lint`), formatting/typecheck (`uv run ruff format --check .`, `npm run typecheck`), package builds (`uv build`, `npm run build`), Playwright E2E integration tests (`npm run test:e2e`), and strict OpenSpec validation (`openspec validate --all --strict --no-interactive`, no warnings allowed).
 3. **Commit 3 (optional, if applicable) — `test(phase-X): add <feature> smoke test` (or `fix(phase-X): add ... smoke test`)**
-   - Add a runnable manual smoke test (e.g., under `services/ingestion/examples/<feature>_smoke.py`) when the phase introduces end-to-end flows, pipelines, or endpoints that benefit from manual verification against local services.
+   - Add a runnable manual smoke test (e.g., under `services/ingestion/examples/<feature>_smoke.py` or `services/agent/examples/`) with readable, `NO_COLOR`-aware ANSI colored terminal output when the phase introduces end-to-end flows, pipelines, or endpoints that benefit from manual verification against local services.
    - **Smoke Test Approval Gate:** Follow the same ask-before-committing pattern — after Commit 2, propose the manual smoke test (if applicable) and wait for explicit user approval before creating Commit 3.
 4. **Commit 4 (optional, if applicable) — `docs(phase-X): add <guide>` (technical documentation update)**
    - Add a new technical documentation entry under `docs/` (and link it in `README.md`) when the phase introduces architecture, APIs, retrieval flows, or operational procedures that justify dedicated documentation.

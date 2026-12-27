@@ -73,6 +73,7 @@ market-ops-agent/
 - [x] **Phase 3B:** TypeScript Strands Agent CLI with bounded Zod tools, context budgets, audit hooks, and HITL gates.
 - [ ] **Phase 4:** Replenishment cadence detection, preference memory, and idempotent re-ingestion.
 - [ ] **Phase 5:** Offline evaluation harness (`evals/` golden dataset), groundedness checks, deterministic math assertions, and tracing.
+- [ ] **Phase 6:** React User UI/UX (`services/web/`) for receipt/promo ingestion, unit-price search & history views, basket split visualization, and HITL confirmation flows.
 
 Each phase follows an atomic OpenSpec PR cycle:
 

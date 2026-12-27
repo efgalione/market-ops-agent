@@ -40,9 +40,9 @@ Every PR strictly follows this commit discipline (every commit **must** include 
    - **Audit & Amend Gate:** After Commit 1 is created, stop so I can audit the OpenSpec solution. If I request adjustments, update the OpenSpec artifacts and amend Commit 1 (`git commit --amend`). Do not start implementation until I explicitly approve Commit 1 and request Commit 2.
 2. *Commit 2 — feat(phase-X): implement <title>*
    - Minimal, well-tested implementation satisfying the OpenSpec acceptance criteria.
-   - Run the CI verification checks locally before wrapping up: `uv run pytest -v`, `uv run ruff check .`, `uv run ruff format --check .` (in `services/ingestion/`), and `openspec validate --all --strict --no-interactive` (strict mode, no warnings allowed).
+   - Run the CI verification checks locally before wrapping up: `uv run pytest -v --cov` (90% threshold), `uv run ruff check .`, `uv run ruff format --check .`, `uv build` (in `services/ingestion/`), `npm run test:coverage` (90% threshold), `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:e2e` (Playwright RAG+Agent E2E in `services/agent/`), and `openspec validate --all --strict --no-interactive` (strict mode, no warnings allowed).
 3. *Commit 3 (optional, if applicable) — test(phase-X): add <feature> smoke test (or fix(phase-X): add ... smoke test)*
-   - Add a runnable manual smoke test (e.g., under `services/ingestion/examples/<feature>_smoke.py`) when the phase introduces end-to-end flows, pipelines, or endpoints that benefit from manual verification against local services.
+   - Add a runnable manual smoke test (e.g., under `services/ingestion/examples/<feature>_smoke.py` or `services/agent/examples/`) with readable, `NO_COLOR`-aware ANSI colored terminal output when the phase introduces end-to-end flows, pipelines, or endpoints that benefit from manual verification against local services.
    - **Smoke Test Approval Gate:** Follow the same ask-before-committing pattern — after Commit 2, propose the manual smoke test (if applicable) and wait for explicit user approval before creating Commit 3.
 4. *Commit 4 (optional, if applicable) — docs(phase-X): add <guide> (technical documentation update)*
    - Add a new technical documentation entry under `docs/` (and link it in `README.md`) when the phase introduces architecture, APIs, retrieval flows, or operational procedures that justify dedicated documentation.
@@ -89,6 +89,10 @@ Every PR strictly follows this commit discipline (every commit **must** include 
   - Golden datasets
   - Automated RAG groundedness & faithfulness checks
   - Deterministic math regression assertions and end-to-end tracing
+- *Phase 6:* React User UI/UX (`services/web/`) for receipt/promo ingestion, unit-price search & history views, basket split visualization, and HITL confirmation flows.
+  - Interactive React frontend consuming the FastAPI bridge & Agent orchestration layer
+  - Unit-price comparison tables, price-history trends, and spike alerts
+  - Human-in-the-Loop (HITL) basket plan review & approval UI
 
 ### Your First Action
 Do NOT write any implementation code or create files yet.
@@ -102,7 +106,7 @@ Do NOT write any implementation code or create files yet.
 Then stop and ask for my approval before creating the branch/Commit 1 and proceeding to Commit 2.
 
 ### Next Actions (Loop Through Remaining Phases)
-Repeat this cycle for every subsequent phase (`Phase 1B` through `Phase 5`):
+Repeat this cycle for every subsequent phase (`Phase 1B` through `Phase 6`):
 Do NOT write any implementation code or create files for the new phase yet.
 1. Confirm with me (or verify via git) that both the previous phase's implementation PR and its separate `chore/archive-phase-X` PR are merged into `main` (so `openspec/specs/` is up to date), then sync local `main` (`git checkout main && git fetch origin && git pull --ff-only`) before creating `git checkout -b phase-X/<slug>`.
 2. Do **NOT** write implementation code or create files for the new phase yet. Draft the *OpenSpec Proposal for Phase X* in your response (following the Commit 1 structure).
