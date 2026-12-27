@@ -180,16 +180,19 @@ def evaluate_live_retrieval_case(
         operation=f"live_retrieval:{case.id}",
         attributes={"category": case.category.value},
     ) as attrs:
+        filters: dict[str, object] = {}
+        if "category" in case.metadata_filters:
+            filters["category_slugs"] = [case.metadata_filters["category"]]
+        if "merchant" in case.metadata_filters:
+            filters["merchants"] = [case.metadata_filters["merchant"]]
+        if "as_of" in case.metadata_filters:
+            filters["as_of"] = f"{case.metadata_filters['as_of']}T12:00:00Z"
+
         payload: dict[str, object] = {
             "query": str(case.input_payload.get("query", "")),
             "top_k": top_k,
+            "filters": filters,
         }
-        if "category" in case.metadata_filters:
-            payload["category"] = case.metadata_filters["category"]
-        if "merchant" in case.metadata_filters:
-            payload["merchant"] = case.metadata_filters["merchant"]
-        if "as_of" in case.metadata_filters:
-            payload["as_of"] = f"{case.metadata_filters['as_of']}T12:00:00Z"
 
         try:
             resp = httpx.post(
@@ -200,7 +203,7 @@ def evaluate_live_retrieval_case(
             )
             resp.raise_for_status()
             body = resp.json()
-            returned_ids = [str(item.get("observation_id", "")) for item in body.get("items", [])]
+            returned_ids = [str(item.get("document_id", "")) for item in body.get("items", [])]
             forbidden_hits = set(case.forbidden_doc_ids).intersection(returned_ids)
             temporal_compliance = 1.0 if not forbidden_hits else 0.0
             passed = resp.headers.get("X-Trace-Id") == trace_id and temporal_compliance == 1.0

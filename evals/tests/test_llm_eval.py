@@ -160,10 +160,15 @@ def test_live_retrieval_eval_with_mocked_bridge(monkeypatch) -> None:
             return None
 
         def json(self) -> dict[str, object]:
-            return {"items": [{"observation_id": "doc-ok"}]}
+            return {"items": [{"document_id": "doc-ok"}]}
 
     def _fake_post(url: str, *, json: dict, headers: dict, timeout: float) -> _FakeResp:
         assert url.endswith("/v1/evidence/search")
+        assert json["filters"] == {
+            "category_slugs": ["alimento"],
+            "merchants": ["FreshMart"],
+            "as_of": "2026-12-20T12:00:00Z",
+        }
         assert timeout == 10.0
         return _FakeResp(headers["X-Trace-Id"])
 
