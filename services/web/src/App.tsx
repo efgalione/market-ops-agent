@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { createMarketOpsClient, type MarketOpsClient } from "./api/client.ts";
 import { AgentHitlView } from "./components/AgentHitlView.tsx";
 import { BasketSplitView } from "./components/BasketSplitView.tsx";
+import { ConsumerAgentView } from "./components/ConsumerAgentView.tsx";
 import { EvidenceHistoryView } from "./components/EvidenceHistoryView.tsx";
 import { IngestView } from "./components/IngestView.tsx";
 
 type TabId = "agent" | "basket" | "ingest" | "evidence";
+type AppMode = "consumer" | "admin";
 type ThemeMode = "light" | "dark";
 
 const THEME_STORAGE_KEY = "market-ops-theme";
@@ -35,6 +37,7 @@ interface AppProps {
 }
 
 export function App({ client }: AppProps) {
+  const [mode, setMode] = useState<AppMode>("consumer");
   const [activeTab, setActiveTab] = useState<TabId>("agent");
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const apiClient = useMemo(
@@ -75,38 +78,65 @@ export function App({ client }: AppProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <nav aria-label="Primary" className="flex flex-wrap gap-2">
-              {TABS.map((tab) => {
-                const isActive = tab.id === activeTab;
+            <div
+              role="group"
+              aria-label="Application mode"
+              className="flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800"
+            >
+              {(["consumer", "admin"] as const).map((appMode) => {
+                const isActive = appMode === mode;
                 return (
                   <button
-                    key={tab.id}
+                    key={appMode}
                     type="button"
-                    aria-current={isActive ? "page" : undefined}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    aria-pressed={isActive}
+                    onClick={() => setMode(appMode)}
+                    className={`rounded-md px-3 py-1.5 text-sm font-medium capitalize transition ${
                       isActive
-                        ? "bg-emerald-600 text-white shadow-xs"
-                        : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        ? "bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white"
+                        : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                     }`}
                   >
-                    <span>{tab.label}</span>
-                    {tab.badge ? (
-                      <span
-                        aria-hidden="true"
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                          isActive
-                            ? "bg-emerald-500/40 text-white"
-                            : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                        }`}
-                      >
-                        {tab.badge}
-                      </span>
-                    ) : null}
+                    {appMode === "consumer" ? "Consumer" : "Admin"}
                   </button>
                 );
               })}
-            </nav>
+            </div>
+
+            {mode === "admin" ? (
+              <nav aria-label="Primary" className="flex flex-wrap gap-2">
+                {TABS.map((tab) => {
+                  const isActive = tab.id === activeTab;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-current={isActive ? "page" : undefined}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                        isActive
+                          ? "bg-emerald-600 text-white shadow-xs"
+                          : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      {tab.badge ? (
+                        <span
+                          aria-hidden="true"
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            isActive
+                              ? "bg-emerald-500/40 text-white"
+                              : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                          }`}
+                        >
+                          {tab.badge}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </nav>
+            ) : null}
 
             <button
               type="button"
@@ -145,12 +175,17 @@ export function App({ client }: AppProps) {
       </header>
 
       <main className="mx-auto max-w-[90rem] px-2 py-6 sm:px-3">
-        {activeTab === "agent" ? <AgentHitlView client={apiClient} /> : null}
-        {activeTab === "basket" ? <BasketSplitView client={apiClient} /> : null}
-        {activeTab === "ingest" ? <IngestView client={apiClient} /> : null}
-        {activeTab === "evidence" ? (
-          <EvidenceHistoryView client={apiClient} />
-        ) : null}
+        <div hidden={mode !== "consumer"}>
+          <ConsumerAgentView client={apiClient} />
+        </div>
+        <div hidden={mode !== "admin"}>
+          {activeTab === "agent" ? <AgentHitlView client={apiClient} /> : null}
+          {activeTab === "basket" ? <BasketSplitView client={apiClient} /> : null}
+          {activeTab === "ingest" ? <IngestView client={apiClient} /> : null}
+          {activeTab === "evidence" ? (
+            <EvidenceHistoryView client={apiClient} />
+          ) : null}
+        </div>
       </main>
     </div>
   );

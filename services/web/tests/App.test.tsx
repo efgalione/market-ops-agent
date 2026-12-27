@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
@@ -185,11 +185,27 @@ function createMockClient(
   };
 }
 
+function renderAdminApp(client: MarketOpsClient) {
+  render(<App client={client} />);
+  fireEvent.click(screen.getByRole("button", { name: "Admin" }));
+}
+
 describe("Market Ops React UI", () => {
-  it("defaults to Agent & HITL tab with expected navigation order", () => {
+  it("defaults to Consumer mode and exposes every technical Admin view", () => {
     const client = createMockClient();
     render(<App client={client} />);
 
+    expect(
+      screen.getByRole("button", { name: "Consumer" })
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.queryByRole("navigation", { name: "Primary" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Ask about your household shopping" })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Admin" }));
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const buttons = Array.from(nav.querySelectorAll("button")).map(
       (btn) => btn.textContent?.replace(/AI$/, "").trim() ?? ""
@@ -200,12 +216,14 @@ describe("Market Ops React UI", () => {
       "Ingest",
       "Evidence & History",
     ]);
-    expect(
-      screen.getByRole("button", { name: "Agent & HITL" })
-    ).toHaveAttribute("aria-current", "page");
+    for (const label of buttons) {
+      const button = screen.getByRole("button", { name: label });
+      fireEvent.click(button);
+      expect(button).toHaveAttribute("aria-current", "page");
+    }
   });
 
-  it("toggles between light and dark mode and persists preference", async () => {
+  it("shares and persists the light or dark theme across modes", async () => {
     const user = userEvent.setup();
     window.localStorage.clear();
     document.documentElement.classList.remove("dark");
@@ -213,6 +231,7 @@ describe("Market Ops React UI", () => {
     const client = createMockClient();
     render(<App client={client} />);
 
+    await user.click(screen.getByRole("button", { name: "Admin" }));
     const toDarkBtn = screen.getByRole("button", {
       name: "Switch to dark mode",
     });
@@ -220,12 +239,53 @@ describe("Market Ops React UI", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(window.localStorage.getItem("market-ops-theme")).toBe("dark");
 
+    await user.click(screen.getByRole("button", { name: "Consumer" }));
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Admin" }));
+    expect(
+      screen.getByRole("button", { name: "Switch to light mode" })
+    ).toBeInTheDocument();
+
     const toLightBtn = screen.getByRole("button", {
       name: "Switch to light mode",
     });
     await user.click(toLightBtn);
     expect(document.documentElement.classList.contains("dark")).toBe(false);
     expect(window.localStorage.getItem("market-ops-theme")).toBe("light");
+  });
+
+  it("preserves a pending Consumer approval while switching modes", async () => {
+    const user = userEvent.setup();
+    const client = createMockClient();
+    render(<App client={client} />);
+
+    await user.type(
+      screen.getByRole("textbox", { name: "Message" }),
+      "Confirm my shopping plan"
+    );
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    expect(
+      await screen.findByRole("heading", {
+        name: "Confirm this shopping plan?",
+      })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Admin" }));
+    await user.click(screen.getByRole("button", { name: "Consumer" }));
+    expect(
+      screen.getByRole("heading", { name: "Confirm this shopping plan?" })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Approve/ }));
+    await waitFor(() => {
+      expect(client.resolveHitl).toHaveBeenCalledWith(
+        "11111111-1111-4111-8111-111111111111",
+        true
+      );
+    });
+    expect(
+      await screen.findByText("Basket plan confirmed!")
+    ).toBeInTheDocument();
   });
 
   it("auto-scrolls agent conversation feed and handles storage/clipboard errors gracefully", async () => {
@@ -258,7 +318,7 @@ describe("Market Ops React UI", () => {
       }),
     });
 
-    render(<App client={client} />);
+    renderAdminApp(client);
 
     // Theme toggle still works even when localStorage throws
     await user.click(screen.getByRole("button", { name: "Switch to dark mode" }));
@@ -325,7 +385,7 @@ describe("Market Ops React UI", () => {
         }),
     });
 
-    render(<App client={client} />);
+    renderAdminApp(client);
 
     // Toggle scope & guardrails tool list
     await user.click(screen.getByRole("button", { name: "View tools" }));
@@ -373,7 +433,7 @@ describe("Market Ops React UI", () => {
   it("validates empty ingest input and renders ingestion summary", async () => {
     const user = userEvent.setup();
     const client = createMockClient();
-    render(<App client={client} />);
+    renderAdminApp(client);
 
     await user.click(screen.getByRole("button", { name: "Ingest" }));
     await user.click(screen.getByRole("button", { name: "Ingest Observation" }));
@@ -402,7 +462,7 @@ describe("Market Ops React UI", () => {
   it("renders XSS-safe evidence search results and loads history, spike, and cadence", async () => {
     const user = userEvent.setup();
     const client = createMockClient();
-    render(<App client={client} />);
+    renderAdminApp(client);
 
     await user.click(
       screen.getByRole("button", { name: "Evidence & History" })
@@ -440,7 +500,7 @@ describe("Market Ops React UI", () => {
   it("renders basket split totals verbatim and unavailable item warnings", async () => {
     const user = userEvent.setup();
     const client = createMockClient();
-    render(<App client={client} />);
+    renderAdminApp(client);
 
     await user.click(screen.getByRole("button", { name: "Basket Split" }));
     await user.click(screen.getByRole("button", { name: "+ Add Item" }));
@@ -469,7 +529,7 @@ describe("Market Ops React UI", () => {
   it("pauses on HITL confirmation and completes after approval", async () => {
     const user = userEvent.setup();
     const client = createMockClient();
-    render(<App client={client} />);
+    renderAdminApp(client);
 
     await user.click(screen.getByRole("button", { name: "Agent & HITL" }));
     await user.type(
@@ -516,7 +576,7 @@ describe("Market Ops React UI", () => {
           new ApiClientError("ingestion service is not configured", 503, "t-503")
         ),
     });
-    render(<App client={client} />);
+    renderAdminApp(client);
 
     await user.click(screen.getByRole("button", { name: "Ingest" }));
     await user.selectOptions(screen.getByLabelText("Source Type"), "promo");
@@ -559,7 +619,7 @@ describe("Market Ops React UI", () => {
       askAgent: vi.fn().mockRejectedValue(err),
     });
 
-    render(<App client={client} />);
+    renderAdminApp(client);
 
     // Evidence error + non-spike analytics
     await user.click(
