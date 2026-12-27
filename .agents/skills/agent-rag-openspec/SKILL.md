@@ -37,7 +37,7 @@ Adapt the phases and technologies to fit the project's domain:
 - **Phase 3B — Agent Harness & Guardrails:** Bounded, schema-validated tools, context/row budgets, versioned system prompts, resilient execution (timeouts, retries, graceful "insufficient evidence" fallback), audit logging hooks, and HITL approval gates.
 - **Phase 4 — Longitudinal State & Idempotency:** Interval/cadence modeling, long-term preference memory, and idempotent re-ingestion (content hashing / upserts).
 - **Phase 5 — Offline Evaluation & Tracing:** Golden dataset in `evals/`, two-tier evaluation (`--mode offline` deterministic CI gate for math/retrieval/groundedness/injection + `--mode live` / `--judge` LLM-in-the-loop & LLM-as-a-Judge when `GEMINI_API_KEY` is set), and end-to-end tracing.
-- **Phase 6 — React User UI/UX:** Interactive React frontend (`services/web/`) for input ingestion, evidence search & unit-price history views, basket split visualization, and Human-in-the-Loop (HITL) confirmation flows.
+- **Phase 6 — React + Tailwind CSS User UI/UX:** Interactive React + Tailwind CSS frontend (`services/web/`) for input ingestion, evidence search & unit-price history views, basket split visualization, and Human-in-the-Loop (HITL) confirmation flows.
 
 ---
 

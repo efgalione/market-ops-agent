@@ -7,7 +7,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/cli.js",
+    "serve": "node dist/server.js",
     "dev": "tsx src/cli.ts",
+    "dev:serve": "tsx src/server.ts",
     "smoke": "tsx examples/agent_cli_smoke.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests e2e",

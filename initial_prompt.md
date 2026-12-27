@@ -89,8 +89,8 @@ Every PR strictly follows this commit discipline (every commit **must** include 
   - Golden datasets
   - Automated RAG groundedness & faithfulness checks
   - Deterministic math regression assertions and end-to-end tracing
-- *Phase 6:* React User UI/UX (`services/web/`) for receipt/promo ingestion, unit-price search & history views, basket split visualization, and HITL confirmation flows.
-  - Interactive React frontend consuming the FastAPI bridge & Agent orchestration layer
+- *Phase 6:* React + Tailwind CSS User UI/UX (`services/web/`) for receipt/promo ingestion, unit-price search & history views, basket split visualization, and HITL confirmation flows.
+  - Interactive React + Tailwind CSS frontend consuming the FastAPI bridge & Agent orchestration layer
   - Unit-price comparison tables, price-history trends, and spike alerts
   - Human-in-the-Loop (HITL) basket plan review & approval UI
 
