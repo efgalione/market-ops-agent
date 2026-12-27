@@ -322,9 +322,227 @@ export function AgentHitlView({ client }: AgentHitlViewProps) {
 
       {/* Main 2-Column Workspace: Command Canvas + Observability Side-Rail */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left / Primary Column */}
-        <div className="space-y-5 lg:col-span-8">
-          {/* Prompt Composer + Quick-Start Presets */}
+        {/* Left / Primary Column: Scrollable Chat & Response Feed Above Composer */}
+        <div className="flex flex-col gap-4 lg:col-span-8">
+          {/* Scrollable Agent Conversation & Response Area */}
+          <div
+            aria-label="Agent conversation"
+            className="max-h-[32rem] space-y-4 overflow-y-auto pr-1"
+          >
+            {/* Empty State Onboarding Card */}
+            {!response && !loading ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-6 text-center dark:border-slate-700 dark:bg-slate-900/50">
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                  Ready to orchestrate your household market ops
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Enter a prompt below or pick a preset to inspect Hybrid RAG evidence, deterministic pricing, and HITL-protected actions.
+                </p>
+              </div>
+            ) : null}
+
+            {/* Previous Session Turns (chronological order above active response) */}
+            {history.length > 1 ? (
+              <div className="space-y-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Session History ({history.length - 1} earlier)
+                </h3>
+                <ul className="space-y-2">
+                  {[...history.slice(1)].reverse().map((turn) => (
+                    <li
+                      key={turn.id}
+                      className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                    >
+                      <div className="flex items-center justify-between gap-2 font-medium text-slate-900 dark:text-white">
+                        <span className="truncate">{turn.prompt}</span>
+                        <span className="shrink-0 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          {turn.response.traceId}
+                        </span>
+                      </div>
+                      {turn.response.status === "completed" ? (
+                        <p className="mt-1 line-clamp-2 text-slate-600 dark:text-slate-400">
+                          {turn.response.answer}
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {decisionNote ? (
+              <div
+                role="status"
+                className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium ${
+                  decisionNote.includes("rejected")
+                    ? "border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-200"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-200"
+                }`}
+              >
+                <span>{decisionNote}</span>
+                <span className="text-xs uppercase tracking-wider opacity-75">
+                  Human Decision Recorded
+                </span>
+              </div>
+            ) : null}
+
+            {/* HITL Confirmation Gate (Controllability: Diff/Payload Preview + Sign-Off) */}
+            {response?.status === "awaiting_hitl" ? (
+              <div
+                role="dialog"
+                aria-label="HITL Confirmation Required"
+                className="space-y-4 rounded-2xl border-2 border-amber-400 bg-gradient-to-b from-amber-50 to-white p-5 shadow-md dark:border-amber-500/80 dark:from-amber-950/40 dark:to-slate-900"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 pb-3 dark:border-amber-800/60">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-amber-200 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-950 dark:bg-amber-900 dark:text-amber-100">
+                      HITL Confirmation Required
+                    </span>
+                    <span className="text-xs font-medium text-amber-900 dark:text-amber-200">
+                      No state has been mutated yet
+                    </span>
+                  </div>
+                  <span className="font-mono text-xs text-amber-900 dark:text-amber-200">
+                    Trace ID: {response.traceId}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Proposed Action:{" "}
+                    <span className="rounded bg-amber-100 px-2 py-0.5 font-mono text-xs text-amber-950 dark:bg-amber-900/70 dark:text-amber-100">
+                      {response.action}
+                    </span>
+                  </p>
+                  <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                    {response.summary}
+                  </p>
+                </div>
+
+                {/* Structured Key-Value Preview */}
+                {Object.keys(response.payload).length > 0 ? (
+                  <dl className="grid grid-cols-1 gap-2 rounded-xl border border-amber-200/80 bg-white p-3.5 sm:grid-cols-2 dark:border-amber-800/60 dark:bg-slate-900/80">
+                    {Object.entries(response.payload).map(([key, val]) => (
+                      <div key={key} className="space-y-0.5">
+                        <dt className="font-mono text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                          {key}
+                        </dt>
+                        <dd className="break-words text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          {formatPayloadValue(val)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : null}
+
+                <details className="rounded-xl border border-amber-200/70 bg-white/80 p-3 dark:border-amber-800/60 dark:bg-slate-900/60">
+                  <summary className="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Inspect Raw Action Payload (JSON)
+                  </summary>
+                  <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-xs text-slate-100 dark:bg-slate-950">
+                    {JSON.stringify(response.payload, null, 2)}
+                  </pre>
+                </details>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                    Request ID: {response.requestId}
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => void handleHitlDecision(response.requestId, false)}
+                      className="rounded-xl border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/60"
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => void handleHitlDecision(response.requestId, true)}
+                      className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      Approve &amp; Execute
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {/* Active Verified Response */}
+            {response?.status === "completed" ? (
+              <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                      Agent Response
+                    </h3>
+                    {response.auditEvents.length > 0 ? (
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                        {response.auditEvents.length} tool
+                        {response.auditEvents.length === 1 ? "" : "s"} • {totalToolMs}ms
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      Trace ID: {response.traceId}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyTrace(response.traceId)}
+                      className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    >
+                      {copiedTraceId === response.traceId ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+
+                {lastPrompt ? (
+                  <div className="rounded-xl bg-slate-50 px-3.5 py-2 text-xs text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
+                    <span className="font-semibold text-slate-700 dark:text-slate-100">Prompt:</span>{" "}
+                    {lastPrompt}
+                  </div>
+                ) : null}
+
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                  {response.answer}
+                </p>
+
+                {response.auditEvents.length > 0 ? (
+                  <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      Tool Audit Trail ({response.auditEvents.length})
+                    </p>
+                    <ul className="space-y-1.5 font-mono text-xs text-slate-700 dark:text-slate-300">
+                      {response.auditEvents.map((ev, idx) => (
+                        <li
+                          key={`${ev.tool_name}-${idx}`}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5 dark:bg-slate-800/70"
+                        >
+                          <span>
+                            {ev.tool_name} — {ev.status} ({ev.duration_ms}ms)
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                              ev.status === "ok"
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                            }`}
+                          >
+                            {ev.status}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          {/* Prompt Composer + Quick-Start Presets (anchored below response stream) */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <form onSubmit={handleAsk} className="flex flex-col gap-3 sm:flex-row">
               <input
@@ -371,218 +589,6 @@ export function AgentHitlView({ client }: AgentHitlViewProps) {
               ))}
             </div>
           </div>
-
-          {decisionNote ? (
-            <div
-              role="status"
-              className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium ${
-                decisionNote.includes("rejected")
-                  ? "border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-200"
-                  : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-200"
-              }`}
-            >
-              <span>{decisionNote}</span>
-              <span className="text-xs uppercase tracking-wider opacity-75">
-                Human Decision Recorded
-              </span>
-            </div>
-          ) : null}
-
-          {/* HITL Confirmation Gate (Controllability: Diff/Payload Preview + Sign-Off) */}
-          {response?.status === "awaiting_hitl" ? (
-            <div
-              role="dialog"
-              aria-label="HITL Confirmation Required"
-              className="space-y-4 rounded-2xl border-2 border-amber-400 bg-gradient-to-b from-amber-50 to-white p-5 shadow-md dark:border-amber-500/80 dark:from-amber-950/40 dark:to-slate-900"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 pb-3 dark:border-amber-800/60">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-amber-200 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-950 dark:bg-amber-900 dark:text-amber-100">
-                    HITL Confirmation Required
-                  </span>
-                  <span className="text-xs font-medium text-amber-900 dark:text-amber-200">
-                    No state has been mutated yet
-                  </span>
-                </div>
-                <span className="font-mono text-xs text-amber-900 dark:text-amber-200">
-                  Trace ID: {response.traceId}
-                </span>
-              </div>
-
-              <div className="space-y-1.5">
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Proposed Action:{" "}
-                  <span className="rounded bg-amber-100 px-2 py-0.5 font-mono text-xs text-amber-950 dark:bg-amber-900/70 dark:text-amber-100">
-                    {response.action}
-                  </span>
-                </p>
-                <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
-                  {response.summary}
-                </p>
-              </div>
-
-              {/* Structured Key-Value Preview */}
-              {Object.keys(response.payload).length > 0 ? (
-                <dl className="grid grid-cols-1 gap-2 rounded-xl border border-amber-200/80 bg-white p-3.5 sm:grid-cols-2 dark:border-amber-800/60 dark:bg-slate-900/80">
-                  {Object.entries(response.payload).map(([key, val]) => (
-                    <div key={key} className="space-y-0.5">
-                      <dt className="font-mono text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                        {key}
-                      </dt>
-                      <dd className="break-words text-xs font-semibold text-slate-900 dark:text-slate-100">
-                        {formatPayloadValue(val)}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : null}
-
-              <details className="rounded-xl border border-amber-200/70 bg-white/80 p-3 dark:border-amber-800/60 dark:bg-slate-900/60">
-                <summary className="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  Inspect Raw Action Payload (JSON)
-                </summary>
-                <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-xs text-slate-100 dark:bg-slate-950">
-                  {JSON.stringify(response.payload, null, 2)}
-                </pre>
-              </details>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                  Request ID: {response.requestId}
-                </span>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => void handleHitlDecision(response.requestId, false)}
-                    className="rounded-xl border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/60"
-                  >
-                    Reject
-                  </button>
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => void handleHitlDecision(response.requestId, true)}
-                    className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
-                  >
-                    Approve &amp; Execute
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {/* Active Verified Response */}
-          {response?.status === "completed" ? (
-            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                    Agent Response
-                  </h3>
-                  {response.auditEvents.length > 0 ? (
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                      {response.auditEvents.length} tool
-                      {response.auditEvents.length === 1 ? "" : "s"} • {totalToolMs}ms
-                    </span>
-                  ) : null}
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                    Trace ID: {response.traceId}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyTrace(response.traceId)}
-                    className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                  >
-                    {copiedTraceId === response.traceId ? "Copied" : "Copy"}
-                  </button>
-                </div>
-              </div>
-
-              {lastPrompt ? (
-                <div className="rounded-xl bg-slate-50 px-3.5 py-2 text-xs text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
-                  <span className="font-semibold text-slate-700 dark:text-slate-100">Prompt:</span>{" "}
-                  {lastPrompt}
-                </div>
-              ) : null}
-
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-200">
-                {response.answer}
-              </p>
-
-              {response.auditEvents.length > 0 ? (
-                <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    Tool Audit Trail ({response.auditEvents.length})
-                  </p>
-                  <ul className="space-y-1.5 font-mono text-xs text-slate-700 dark:text-slate-300">
-                    {response.auditEvents.map((ev, idx) => (
-                      <li
-                        key={`${ev.tool_name}-${idx}`}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5 dark:bg-slate-800/70"
-                      >
-                        <span>
-                          {ev.tool_name} — {ev.status} ({ev.duration_ms}ms)
-                        </span>
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                            ev.status === "ok"
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                              : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
-                          }`}
-                        >
-                          {ev.status}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          {/* Empty State Onboarding Card */}
-          {!response && !loading ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-6 text-center dark:border-slate-700 dark:bg-slate-900/50">
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                Ready to orchestrate your household market ops
-              </p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Enter a prompt above or pick a preset to inspect Hybrid RAG evidence, deterministic pricing, and HITL-protected actions.
-              </p>
-            </div>
-          ) : null}
-
-          {/* Previous Session Turns */}
-          {history.length > 1 ? (
-            <div className="space-y-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Session History ({history.length - 1} earlier)
-              </h3>
-              <ul className="space-y-2">
-                {history.slice(1).map((turn) => (
-                  <li
-                    key={turn.id}
-                    className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
-                  >
-                    <div className="flex items-center justify-between gap-2 font-medium text-slate-900 dark:text-white">
-                      <span className="truncate">{turn.prompt}</span>
-                      <span className="shrink-0 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                        {turn.response.traceId}
-                      </span>
-                    </div>
-                    {turn.response.status === "completed" ? (
-                      <p className="mt-1 line-clamp-2 text-slate-600 dark:text-slate-400">
-                        {turn.response.answer}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
         </div>
 
         {/* Right Side-Rail: Observability & Scope Transparency */}
