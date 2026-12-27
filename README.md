@@ -74,7 +74,16 @@ market-ops-agent/
 - [ ] **Phase 4:** Replenishment cadence detection, preference memory, and idempotent re-ingestion.
 - [ ] **Phase 5:** Offline evaluation harness (`evals/` golden dataset), groundedness checks, deterministic math assertions, and tracing.
 
-Each phase follows an atomic OpenSpec PR cycle: **propose** (`openspec/changes/<name>/`) → **audit & approve** → **implement & verify** (`uv run pytest -v`, `uv run ruff check .`, `uv run ruff format --check .`, and `openspec validate --all --strict --no-interactive` with zero warnings — enforced by [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) → **optional 3rd commit** (manual smoke test, with user approval) → **optional 4th commit** (technical documentation entry under `docs/`, with user approval) → **`fix(phase-X)` / `ci(phase-X)` if needed** → **merge PR to `main`** → **separate archive PR** (`chore/archive-phase-X`, running `openspec archive <name> --yes` to sync delta specs into `openspec/specs/` and move the change to `openspec/changes/archive/`).
+Each phase follows an atomic OpenSpec PR cycle:
+
+1. **Propose:** Create `openspec/changes/<name>/` (`proposal.md`, `specs/`, `design.md`, and `tasks.md`).
+2. **Audit & approve:** Review and amend the OpenSpec proposal before writing implementation code.
+3. **Implement & verify:** Implement the phase and pass all CI checks (`uv run pytest -v` with 90% coverage, `uv run ruff check .`, `uv run ruff format --check .`, `npm test` with 90% coverage, `npm run build`, Playwright E2E, and `openspec validate --all --strict --no-interactive` with zero warnings — enforced by [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+4. **Optional 3rd commit:** Add a manual smoke test under `examples/` (with user approval).
+5. **Optional 4th commit:** Add technical documentation under `docs/` (with user approval).
+6. **Targeted fixes (`fix(phase-X)` / `ci(phase-X)`):** Address review, test, CI, or eval feedback if needed.
+7. **Merge PR to `main`:** Land the atomic phase PR.
+8. **Separate archive PR:** Branch `chore/archive-phase-X` from `main`, run `openspec archive <name> --yes` to sync delta specs into `openspec/specs/` and move the change to `openspec/changes/archive/`.
 
 ## Technical Documentation
 
