@@ -4,28 +4,38 @@ import {
   patchGeminiSseLine,
 } from "../src/client/geminiFetch.js";
 
-describe("Gemini SSE tool_call index patcher", () => {
-  it("backfills missing numeric index on delta.tool_calls", () => {
-    const rawLine =
+describe("Gemini SSE tool_call patcher", () => {
+  it("backfills missing numeric index on delta.tool_calls and rewrites finish_reason=stop to tool_calls", () => {
+    const state = { sawToolCalls: false };
+    const toolLine =
       'data: {"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"{}","name":"search_price_evidence"},"id":"call_1","type":"function"}]}}]}';
+    const stopLine = 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}';
 
-    const patched = patchGeminiSseLine(rawLine);
-    const parsed = JSON.parse(patched.slice(5).trim()) as {
+    const patchedTool = patchGeminiSseLine(toolLine, state);
+    const patchedStop = patchGeminiSseLine(stopLine, state);
+
+    const parsedTool = JSON.parse(patchedTool.slice(5).trim()) as {
       choices: Array<{ delta: { tool_calls: Array<{ index: number }> } }>;
     };
+    const parsedStop = JSON.parse(patchedStop.slice(5).trim()) as {
+      choices: Array<{ finish_reason: string }>;
+    };
 
-    expect(parsed.choices[0]?.delta.tool_calls[0]?.index).toBe(0);
+    expect(parsedTool.choices[0]?.delta.tool_calls[0]?.index).toBe(0);
+    expect(parsedStop.choices[0]?.finish_reason).toBe("tool_calls");
   });
 
-  it("leaves non-tool SSE lines and [DONE] untouched", () => {
-    expect(patchGeminiSseLine("data: [DONE]")).toBe("data: [DONE]");
-    const textLine = 'data: {"choices":[{"delta":{"content":"hello"}}]}';
-    expect(patchGeminiSseLine(textLine)).toBe(textLine);
+  it("leaves finish_reason=stop untouched when no tool calls occurred", () => {
+    const state = { sawToolCalls: false };
+    expect(patchGeminiSseLine("data: [DONE]", state)).toBe("data: [DONE]");
+    const stopLine = 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}';
+    expect(patchGeminiSseLine(stopLine, state)).toBe(stopLine);
   });
 
   it("transforms text/event-stream responses in createGeminiCompatibleFetch", async () => {
     const sseBody =
       'data: {"choices":[{"delta":{"tool_calls":[{"id":"call_1","type":"function","function":{"name":"get_price_history","arguments":"{}"}}]}}]}\n\n' +
+      'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n' +
       "data: [DONE]\n\n";
 
     const wrappedFetch = createGeminiCompatibleFetch(async () => {
@@ -38,6 +48,7 @@ describe("Gemini SSE tool_call index patcher", () => {
     const res = await wrappedFetch("https://example.test/chat/completions");
     const output = await res.text();
     expect(output).toContain('"index":0');
+    expect(output).toContain('"finish_reason":"tool_calls"');
     expect(output).toContain("data: [DONE]");
   });
 });
