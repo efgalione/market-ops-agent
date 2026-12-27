@@ -9,49 +9,40 @@ Categories tracked: Drogueria & Cleaning, Pantry & Dry Food, Produce & Farmers M
 
 ## Quick Start
 
-### 1. Database Foundation (PostgreSQL + `pgvector`)
+Open four terminals at the project root and run one command block in each:
+
+**Terminal 1 — PostgreSQL + `pgvector`:**
 
 ```bash
-cp .env.example .env
 docker compose up -d
-docker compose ps
 ```
 
-See [`db/README.md`](db/README.md) for `psql` connection details, seed verification queries, and volume reset instructions.
-
-### 2. Python Ingestion, Analytics & FastAPI Bridge
+**Terminal 2 — Python ingestion and API:**
 
 ```bash
 cd services/ingestion
 uv sync
-uv run pytest -v
 uv run uvicorn market_ops_ingestion.api.app:app --reload
 ```
 
-Manual smoke tests are available under `services/ingestion/examples/` (`ingest_smoke.py`, `search_smoke.py`, and `analytics_api_smoke.py`).
-
-### 3. TypeScript Strands Agent CLI & HTTP Server
+**Terminal 3 — Agent HTTP server:**
 
 ```bash
 cd services/agent
 npm ci
-npm test
-npm run dev -- --prompt "Compare recent yerba mate prices across merchants"
-npm run dev:serve   # HTTP server on port 3001 for the React UI
+npm run dev:serve
 ```
 
-Manual smoke test: `services/agent/examples/agent_cli_smoke.ts` (`npm run smoke`).
-
-### 4. React + Tailwind CSS Web UI
+**Terminal 4 — Web UI:**
 
 ```bash
 cd services/web
 npm ci
-npm run test:coverage
-npm run dev         # Vite dev server on http://127.0.0.1:5173
+npm run dev
 ```
 
-Manual smoke check: `services/web/examples/web_ui_smoke.mjs` (`npm run smoke`).
+Open **http://127.0.0.1:5173**.
+See [`db/README.md`](db/README.md) for database connection details, seed verification queries, and volume reset instructions.
 
 ## Tech Stack
 
@@ -101,6 +92,7 @@ Each phase follows an atomic OpenSpec PR cycle:
 
 ## Technical Documentation
 
+- [Phase 1 Database Foundation & Deterministic Pricing Guide](docs/phase-1-foundation-and-pricing-guide.md) — PostgreSQL/`pgvector` schema, seed data, and exact `Decimal` unit-price normalization.
 - [System Architecture & AI Patterns](docs/architecture.md) — Layered architecture, Mermaid diagrams, AI engineering patterns, and SDK matrix.
 - [Phase 2A RAG, Architecture & Flow Diagrams](docs/rag-ingestion-diagrams.md) — ER model, protocol-adapter architecture, and ingestion execution sequence.
 - [Phase 2B Hybrid Retrieval Guide](docs/hybrid-retrieval-guide.md) — Dense + BM25 + RRF retrieval flow and local smoke checks.
@@ -116,7 +108,16 @@ Each phase follows an atomic OpenSpec PR cycle:
 
 ## Credits
 
-This project was implemented at no cost using **Antigravity + VS Code** on Google's **free-tier quota** (with limited quota that required plenty of patience waiting between runs):
+Core phases 1–6 were implemented at no cost using **Antigravity + VS Code** on Google's **free-tier quota** (with limited quota that required plenty of patience waiting between runs):
 
 - **Model:** Gemini Hydrogen (thinking effort: medium)
 - **Permissions:** Auto
+
+Following core phases 1–6, I'm implementing the next enhancement phases at no cost using **GitHub Copilot + VS Code** on GitHub's **free-tier quota**:
+
+- **Model:** GitHub Copilot model selected in VS Code.
+- **Permissions:** Auto
+
+## Author
+
+Created by [Esteban Fernandez Galione](https://www.linkedin.com/in/efgalione/) · [GitHub repository](https://github.com/efgalione/market-ops-agent/)
