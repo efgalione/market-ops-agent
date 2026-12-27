@@ -117,3 +117,7 @@ Following core phases 1–6, I'm implementing the next enhancement phases at no 
 
 - **Model:** GitHub Copilot model selected in VS Code.
 - **Permissions:** Auto
+
+## Author
+
+Created by [Esteban Fernandez Galione](https://www.linkedin.com/in/efgalione/) · [GitHub repository](https://github.com/efgalione/market-ops-agent/)

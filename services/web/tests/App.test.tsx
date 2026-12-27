@@ -195,6 +195,32 @@ describe("Market Ops React UI", () => {
     const client = createMockClient();
     render(<App client={client} />);
 
+    const linkedIn = screen.getByRole("link", {
+      name: "Esteban Fernandez Galione",
+    });
+    expect(linkedIn).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/efgalione/"
+    );
+    expect(
+      screen.getByRole("link", { name: "GitHub repository" })
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/efgalione/market-ops-agent/"
+    );
+    expect(
+      screen.getByRole("link", { name: "LinkedIn profile" })
+    ).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/efgalione/"
+    );
+    expect(
+      screen.getByRole("link", { name: "GitHub profile" })
+    ).toHaveAttribute(
+      "href",
+      "https://github.com/efgalione/market-ops-agent/"
+    );
+
     expect(
       screen.getByRole("button", { name: "Consumer" })
     ).toHaveAttribute("aria-pressed", "true");
