@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createGeminiCompatibleFetch,
   patchGeminiSseLine,
@@ -80,5 +80,29 @@ describe("Gemini SSE tool_call patcher", () => {
     });
 
     expect(capturedSecondBody).toContain('"thought_signature":"sig_abc"');
+  });
+
+  it("passes through non-SSE responses and flushes trailing SSE buffer", async () => {
+    const baseFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response('data: {"choices":[{"finish_reason":"stop"}]}', {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        })
+      );
+
+    const wrapped = createGeminiCompatibleFetch(baseFetch);
+    const jsonResp = await wrapped("https://example.com", { method: "POST" });
+    expect(await jsonResp.json()).toEqual({ ok: true });
+
+    const sseResp = await wrapped("https://example.com", { method: "POST" });
+    expect(await sseResp.text()).toContain('"finish_reason":"stop"');
   });
 });

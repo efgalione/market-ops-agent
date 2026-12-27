@@ -179,3 +179,26 @@ def test_empty_results_return_empty_hybrid_retrieval_result() -> None:
     result = retriever.search(EvidenceQuery(query="producto inexistente"))
     assert result.total_candidates == 0
     assert result.items == ()
+
+
+def test_pgvector_retriever_adapters_delegate_to_haystack_retrievers(monkeypatch: object) -> None:
+    from market_ops_ingestion.retrieval import adapters as retrieval_adapters
+
+    class FakeHaystackRetriever:
+        def __init__(self, *, document_store: object) -> None:
+            self.document_store = document_store
+
+        def run(self, **kwargs: object) -> dict[str, list[Document]]:
+            return {"documents": [_make_doc("doc-adapter")]}
+
+    monkeypatch.setattr(  # type: ignore[attr-defined]
+        retrieval_adapters, "PgvectorEmbeddingRetriever", FakeHaystackRetriever
+    )
+    monkeypatch.setattr(  # type: ignore[attr-defined]
+        retrieval_adapters, "PgvectorKeywordRetriever", FakeHaystackRetriever
+    )
+
+    dense = retrieval_adapters.PgvectorDenseRetrieverAdapter(object())  # type: ignore[arg-type]
+    lexical = retrieval_adapters.PgvectorLexicalRetrieverAdapter(object())  # type: ignore[arg-type]
+    assert [d.id for d in dense.retrieve([0.1, 0.2], filters=None, top_k=3)] == ["doc-adapter"]
+    assert [d.id for d in lexical.retrieve("milk", filters=None, top_k=3)] == ["doc-adapter"]
