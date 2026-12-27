@@ -27,6 +27,8 @@ node_modules/
 npm-debug.log*
 dist/
 coverage/
+test-results/
+playwright-report/
 
 # Local Docker / DB dumps
 *.sql.bak
