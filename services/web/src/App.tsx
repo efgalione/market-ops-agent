@@ -47,7 +47,7 @@ export function App({ client }: AppProps) {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-4 px-2 py-3.5 sm:px-3">
           <div className="flex items-center gap-3">
             <div
               aria-hidden="true"
@@ -135,7 +135,7 @@ export function App({ client }: AppProps) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-[90rem] px-2 py-6 sm:px-3">
         {activeTab === "agent" ? <AgentHitlView client={apiClient} /> : null}
         {activeTab === "basket" ? <BasketSplitView client={apiClient} /> : null}
         {activeTab === "ingest" ? <IngestView client={apiClient} /> : null}
