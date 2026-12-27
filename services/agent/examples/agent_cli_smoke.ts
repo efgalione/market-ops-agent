@@ -49,13 +49,14 @@ async function main(): Promise<void> {
     "Compare recent yerba mate unit prices across merchants and check if there was a recent price spike.";
 
   process.stdout.write(
-    `${ansi.bold(ansi.cyan("Smoke Query:"))} ${prompt}\n` +
+    `${ansi.bold(ansi.cyan("=== Market Ops Phase 3B Agent CLI Smoke Test ==="))}\n` +
+      `${ansi.bold("Query:")} ${prompt}\n` +
       `${ansi.dim(`Bridge: ${config.apiBaseUrl} | Model: ${config.geminiModel}`)}\n\n`
   );
   const result = await agent.invoke(prompt);
   const text = result.toString().trim();
   process.stdout.write(
-    `\n${ansi.bold(ansi.green("Agent response:"))}\n${text || ansi.yellow("(empty response)")}\n`
+    `\n${ansi.bold(ansi.green("=== Agent Response ==="))}\n${text || ansi.yellow("(empty response)")}\n`
   );
 }
 
