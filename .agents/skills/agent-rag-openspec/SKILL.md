@@ -59,9 +59,15 @@ Every phase is delivered as **one atomic PR** following this exact discipline (e
 2. **Commit 2 — `feat(phase-X): implement <title>`**
    - Minimal, well-tested implementation satisfying every OpenSpec acceptance criterion.
    - Run the CI verification checks as part of the phase workflow: unit tests (`uv run pytest -v`), lint (`uv run ruff check .`), formatting (`uv run ruff format --check .`), and strict OpenSpec validation (`openspec validate --all --strict --no-interactive`, no warnings allowed).
-3. **Commit 3 (if needed) — `fix(phase-X)` / `ci(phase-X): ...`**
+3. **Commit 3 (optional, if applicable) — `test(phase-X): add <feature> smoke test` (or `fix(phase-X): add ... smoke test`)**
+   - Add a runnable manual smoke test (e.g., under `services/ingestion/examples/<feature>_smoke.py`) when the phase introduces end-to-end flows, pipelines, or endpoints that benefit from manual verification against local services.
+   - **Smoke Test Approval Gate:** Follow the same ask-before-committing pattern — after Commit 2, propose the manual smoke test (if applicable) and wait for explicit user approval before creating Commit 3.
+4. **Commit 4 (optional, if applicable) — `docs(phase-X): add <guide>` (technical documentation update)**
+   - Add a new technical documentation entry under `docs/` (and link it in `README.md`) when the phase introduces architecture, APIs, retrieval flows, or operational procedures that justify dedicated documentation.
+   - **Docs Approval Gate:** Follow the same ask-before-committing pattern — propose the technical documentation entry (if the phase justifies it) and wait for explicit user approval before creating Commit 4.
+5. **If needed at any point — `fix(phase-X)` / `ci(phase-X): ...`**
    - Targeted fixes for any failures surfaced by the CI checks (tests, lint, formatting, or strict OpenSpec validation), review, or evals, plus updates to `.github/workflows/ci.yml` when the phase introduces new checks or services (if applicable).
-4. **Post-merge Archive PR — `git checkout -b chore/archive-phase-X` (from `main`) → `chore(spec): archive phase X`**
+6. **Post-merge Archive PR — `git checkout -b chore/archive-phase-X` (from `main`) → `chore(spec): archive phase X`**
    - **Always archive in a separate follow-up PR** after the phase PR (`phase-X/<slug>`) is merged into `main` (and before branching the next phase).
    - Sync `main`, create `chore/archive-phase-X`, run `openspec archive <change-name> --yes` (or `openspec-archive-change`) so delta specs are merged into `openspec/specs/` and the change moves to `openspec/changes/archive/`, and open a dedicated archive PR.
 
@@ -81,4 +87,4 @@ Do **NOT** write any implementation code or create files yet:
 Repeat for every subsequent phase:
 1. Confirm that both the previous phase's implementation PR and its separate `chore/archive-phase-X` PR are merged into `main` (so `openspec/specs/` is up to date), then sync local `main` (`git checkout main && git fetch origin && git pull --ff-only`) before creating `git checkout -b phase-X/<slug>`.
 2. Do **NOT** write implementation code or create files for the new phase yet. Draft the **OpenSpec Proposal for Phase X** in your response (following the Commit 1 structure).
-3. Stop and ask for user approval before creating the branch / Commit 1. After Commit 1, pause for user audit (amending Commit 1 via `git commit --amend` if adjustments are requested) and wait for explicit approval before proceeding to Commit 2 (and any `fix(phase-X)` commits if needed).
+3. Stop and ask for user approval before creating the branch / Commit 1. After Commit 1, pause for user audit (amending Commit 1 via `git commit --amend` if adjustments are requested) and wait for explicit approval before proceeding to Commit 2. After Commit 2, if a manual smoke test applies, propose it and wait for explicit user approval before creating Commit 3; likewise, if the phase justifies a new technical documentation entry under `docs/`, propose it and wait for explicit user approval before creating Commit 4 (and any `fix(phase-X)` commits if needed).

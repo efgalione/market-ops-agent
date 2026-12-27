@@ -7,7 +7,9 @@ A **Household Grocery & Pharmacy Price Intelligence Agent** that helps you compa
 
 Categories tracked: Drogueria & Cleaning, Pantry & Dry Food, Produce & Farmers Market, Household Hygiene, Personal Care, Meat & Poultry, and Frozen Foods.
 
-## Quick Start (Database Foundation)
+## Quick Start
+
+### 1. Database Foundation (PostgreSQL + `pgvector`)
 
 ```bash
 cp .env.example .env
@@ -16,6 +18,17 @@ docker compose ps
 ```
 
 See [`db/README.md`](db/README.md) for `psql` connection details, seed verification queries, and volume reset instructions.
+
+### 2. Python Ingestion, Analytics & FastAPI Bridge
+
+```bash
+cd services/ingestion
+uv sync
+uv run pytest -v
+uv run uvicorn market_ops_ingestion.api.app:app --reload
+```
+
+Manual smoke tests are available under `services/ingestion/examples/` (`ingest_smoke.py`, `search_smoke.py`, and `analytics_api_smoke.py`).
 
 ## Tech Stack
 
@@ -32,25 +45,25 @@ market-ops-agent/
 ├── docs/                     # Technical architecture, AI model map, and workflow docs
 ├── openspec/                 # Phase specifications, proposals, and acceptance criteria
 ├── services/
-│   ├── ingestion/            # Python: Haystack pipelines, extractors, deterministic pricing, FastAPI bridge
-│   └── agent/                # TypeScript: Strands agent, Zod-validated tools, hooks, HITL
+│   ├── ingestion/            # Python: pricing, pipelines, retrieval, analytics, FastAPI bridge, smoke examples
+│   └── agent/                # TypeScript: Strands agent, Zod-validated tools, hooks, HITL (planned — Phase 3B)
 ├── db/                       # SQL schemas, migrations, and seed data
-├── evals/                    # Golden dataset and offline evaluation scripts
+├── evals/                    # Golden dataset and offline evaluation scripts (planned — Phase 5)
 └── initial_prompt.md         # Project kickoff prompt and roadmap
 ```
 
 ## Incremental Roadmap
 
-- **Phase 1A:** Docker + PostgreSQL/`pgvector` setup, relational schema (`categories`, `canonical_items`, `price_observations`), and seed data.
-- **Phase 1B:** Python project setup, deterministic `Decimal` unit-price normalizer, and unit tests.
-- **Phase 2A:** Haystack ingestion pipeline, `PgvectorDocumentStore`, strict structured extraction, HNSW indexing, and entity deduplication.
-- **Phase 2B:** Metadata filtering and hybrid retrieval (dense + lexical `tsvector`/BM25 + RRF/reranking).
-- **Phase 3A:** Python deterministic analytics engine (`get_price_history`, `compute_basket_split`, `flag_price_spike`) + FastAPI REST bridge.
-- **Phase 3B:** TypeScript Strands Agent CLI with bounded Zod tools, context budgets, audit hooks, and HITL gates.
-- **Phase 4:** Replenishment cadence detection, preference memory, and idempotent re-ingestion.
-- **Phase 5:** Offline evaluation harness (`evals/` golden dataset), groundedness checks, deterministic math assertions, and tracing.
+- [x] **Phase 1A:** Docker + PostgreSQL/`pgvector` setup, relational schema (`categories`, `canonical_items`, `price_observations`), and seed data.
+- [x] **Phase 1B:** Python project setup, deterministic `Decimal` unit-price normalizer, and unit tests.
+- [x] **Phase 2A:** Haystack ingestion pipeline, `PgvectorDocumentStore`, strict structured extraction, HNSW indexing, and entity deduplication.
+- [x] **Phase 2B:** Metadata filtering and hybrid retrieval (dense + lexical `tsvector`/BM25 + RRF/reranking).
+- [x] **Phase 3A:** Python deterministic analytics engine (`get_price_history`, `compute_basket_split`, `flag_price_spike`) + FastAPI REST bridge.
+- [ ] **Phase 3B:** TypeScript Strands Agent CLI with bounded Zod tools, context budgets, audit hooks, and HITL gates.
+- [ ] **Phase 4:** Replenishment cadence detection, preference memory, and idempotent re-ingestion.
+- [ ] **Phase 5:** Offline evaluation harness (`evals/` golden dataset), groundedness checks, deterministic math assertions, and tracing.
 
-Each phase follows an atomic OpenSpec PR cycle: **propose** (`openspec/changes/<name>/`) → **audit & approve** → **implement & verify** (`uv run pytest -v`, `uv run ruff check .`, `uv run ruff format --check .`, and `openspec validate --all --strict --no-interactive` with zero warnings — enforced by [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) → **3rd commit if needed** (`fix(phase-X)` / `ci(phase-X): ...` for CI fixes or workflow updates) → **merge PR to `main`** → **separate archive PR** (`chore/archive-phase-X`, running `openspec archive <name> --yes` to sync delta specs into `openspec/specs/` and move the change to `openspec/changes/archive/`).
+Each phase follows an atomic OpenSpec PR cycle: **propose** (`openspec/changes/<name>/`) → **audit & approve** → **implement & verify** (`uv run pytest -v`, `uv run ruff check .`, `uv run ruff format --check .`, and `openspec validate --all --strict --no-interactive` with zero warnings — enforced by [`.github/workflows/ci.yml`](.github/workflows/ci.yml)) → **optional 3rd commit** (manual smoke test, with user approval) → **optional 4th commit** (technical documentation entry under `docs/`, with user approval) → **`fix(phase-X)` / `ci(phase-X)` if needed** → **merge PR to `main`** → **separate archive PR** (`chore/archive-phase-X`, running `openspec archive <name> --yes` to sync delta specs into `openspec/specs/` and move the change to `openspec/changes/archive/`).
 
 ## Technical Documentation
 
@@ -62,3 +75,7 @@ Each phase follows an atomic OpenSpec PR cycle: **propose** (`openspec/changes/<
 - [Development Workflow (OpenSpec & Atomic PRs)](docs/development-workflow.md) — Branching, commit discipline, and OpenSpec PR gates.
 - [Database Setup & Verification](db/README.md) — Local PostgreSQL + `pgvector` commands and checks.
 - [Workspace Skill: `agent-rag-openspec`](.agents/skills/agent-rag-openspec/SKILL.md) — Reusable workflow skill for coding agents.
+
+## Credits
+
+This project was implemented at no cost using **Antigravity + VS Code** with **non-paid models** (and with plenty of patience!).
