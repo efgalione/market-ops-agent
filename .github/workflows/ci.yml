@@ -69,6 +69,38 @@ jobs:
       - name: Build TypeScript package
         run: npm run build
 
+  web-checks:
+    name: React + Tailwind Web UI Tests, Lint & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: "services/web/package-lock.json"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests with coverage (90% threshold)
+        run: npm run test:coverage
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Build React + Tailwind bundle
+        run: npm run build
+
   e2e-integration:
     name: Playwright RAG + Agent E2E
     runs-on: ubuntu-latest

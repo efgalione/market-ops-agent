@@ -5,8 +5,9 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Request, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from market_ops_ingestion.analytics import (
     AnalyticsRepositoryProtocol,
@@ -25,6 +26,12 @@ from market_ops_ingestion.analytics import (
     detect_replenishment_cadence,
     flag_price_spike,
     get_price_history,
+)
+from market_ops_ingestion.pipelines.models import (
+    IngestedObservation,
+    IngestionReport,
+    ResolutionResult,
+    SourceType,
 )
 from market_ops_ingestion.preferences import (
     HouseholdPreference,
@@ -45,6 +52,47 @@ class EvidenceRetrieverProtocol(Protocol):
 
     def search(self, query: EvidenceQuery) -> HybridRetrievalResult:
         """Execute bounded hybrid retrieval and return fused evidence."""
+
+
+class IngestionServiceProtocol(Protocol):
+    """Protocol for idempotent receipt/promo text ingestion."""
+
+    def ingest_text(self, raw_text: str) -> IngestionReport:
+        """Extract, resolve, normalize, and persist price observations."""
+
+
+class IngestTextRequest(BaseModel):
+    """Strict request schema for POST /v1/ingest."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    raw_text: str = Field(min_length=1, max_length=20000)
+    source_type: SourceType | None = None
+    merchant: str | None = Field(default=None, max_length=120)
+    valid_from: str | None = Field(default=None, max_length=64)
+    valid_to: str | None = Field(default=None, max_length=64)
+
+    @field_validator("raw_text")
+    @classmethod
+    def _strip_raw_text(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("raw_text must not be empty")
+        return trimmed
+
+
+class IngestTextResult(BaseModel):
+    """Strict response schema for POST /v1/ingest."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    inserted_count: int = Field(ge=0)
+    skipped_duplicate_count: int = Field(ge=0)
+    unresolved_count: int = Field(ge=0)
+    merchant: str
+    source_type: SourceType
+    observations: list[IngestedObservation]
+    unresolved_items: list[ResolutionResult]
 
 
 class HealthResponse(BaseModel):
@@ -132,17 +180,62 @@ def _require_preference_repository(request: Request) -> PreferenceRepositoryProt
     return repo
 
 
+def _require_ingestion_service(request: Request) -> IngestionServiceProtocol:
+    """Fetch configured ingestion service or raise HTTP 503."""
+    service = getattr(request.app.state, "ingestion_service", None)
+    if service is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ingestion service is not configured",
+        )
+    return service
+
+
+def _parse_cors_origins() -> list[str]:
+    """Parse allowed CORS origins from CORS_ALLOW_ORIGINS or return local Vite defaults."""
+    raw = os.getenv("CORS_ALLOW_ORIGINS", "").strip()
+    if not raw:
+        return ["http://localhost:5173", "http://127.0.0.1:5173"]
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
+def _format_ingest_payload(body: IngestTextRequest) -> str:
+    """Attach optional source metadata header when provided by the UI."""
+    hints: list[str] = []
+    if body.source_type is not None:
+        hints.append(f"source_type={body.source_type.value}")
+    if body.merchant and body.merchant.strip():
+        hints.append(f"merchant={body.merchant.strip()}")
+    if body.valid_from and body.valid_from.strip():
+        hints.append(f"valid_from={body.valid_from.strip()}")
+    if body.valid_to and body.valid_to.strip():
+        hints.append(f"valid_to={body.valid_to.strip()}")
+    if not hints:
+        return body.raw_text
+    return f"[{', '.join(hints)}]\n{body.raw_text}"
+
+
 def create_app(
     *,
     analytics_repository: AnalyticsRepositoryProtocol | None = None,
     preference_repository: PreferenceRepositoryProtocol | None = None,
     retriever: EvidenceRetrieverProtocol | None = None,
+    ingestion_service: IngestionServiceProtocol | None = None,
     load_env_defaults: bool = False,
 ) -> FastAPI:
     """Create the Phase 3A FastAPI REST bridge with injected or env-configured backends."""
     app = FastAPI(
         title="Market Ops Analytics & RAG Bridge",
         version="0.1.0",
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_parse_cors_origins(),
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["*"],
+        expose_headers=["X-Trace-Id"],
     )
 
     @app.middleware("http")
@@ -169,6 +262,7 @@ def create_app(
         if retriever is not None
         else (_build_default_retriever() if load_env_defaults else None)
     )
+    app.state.ingestion_service = ingestion_service
 
     @app.exception_handler(ItemNotFoundError)
     async def _handle_item_not_found(_request: Request, exc: ItemNotFoundError) -> JSONResponse:
@@ -200,6 +294,20 @@ def create_app(
             status="ok",
             db_configured=getattr(request.app.state, "analytics_repository", None) is not None,
             retriever_configured=getattr(request.app.state, "retriever", None) is not None,
+        )
+
+    @app.post("/v1/ingest", response_model=IngestTextResult)
+    def ingest_text_endpoint(body: IngestTextRequest, request: Request) -> IngestTextResult:
+        service = _require_ingestion_service(request)
+        report = service.ingest_text(_format_ingest_payload(body))
+        return IngestTextResult(
+            inserted_count=len(report.ingested),
+            skipped_duplicate_count=report.skipped_duplicates,
+            unresolved_count=len(report.unresolved_items),
+            merchant=report.extraction.receipt.merchant,
+            source_type=report.extraction.receipt.source_type,
+            observations=list(report.ingested),
+            unresolved_items=list(report.unresolved_items),
         )
 
     @app.post("/v1/evidence/search", response_model=HybridRetrievalResult)
