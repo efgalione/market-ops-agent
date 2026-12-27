@@ -129,4 +129,53 @@ describe("BridgeClient", () => {
       message: "The operation timed out",
     });
   });
+
+  it("maps 400, 500, non-JSON error bodies, and network errors cleanly", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: { field: "bad" } }), {
+          status: 400,
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response("Internal Server Error", {
+          status: 500,
+          statusText: "Internal Error",
+        })
+      )
+      .mockRejectedValueOnce(new Error("ECONNREFUSED"));
+
+    const client = new BridgeClient({
+      baseUrl: "http://127.0.0.1:8000",
+      timeoutMs: 1000,
+      maxRetries: 0,
+      retryBaseDelayMs: 1,
+      fetchFn: fetchMock,
+      sleepFn: async () => {},
+    });
+
+    const badReq = await client.post("/v1/analytics/basket-split", {});
+    expect(badReq).toEqual({
+      ok: false,
+      error_code: "BAD_REQUEST",
+      status: 400,
+      message: '{"field":"bad"}',
+    });
+
+    const serverErr = await client.post("/v1/analytics/basket-split", {});
+    expect(serverErr).toEqual({
+      ok: false,
+      error_code: "UNEXPECTED_ERROR",
+      status: 500,
+      message: "Internal Error",
+    });
+
+    const netErr = await client.post("/v1/analytics/basket-split", {});
+    expect(netErr).toEqual({
+      ok: false,
+      error_code: "BRIDGE_UNAVAILABLE",
+      message: "ECONNREFUSED",
+    });
+  });
 });

@@ -232,4 +232,221 @@ describe("HITL confirmation gate & agent wiring", () => {
     expect(agent.systemPrompt).toBe(SYSTEM_PROMPT_V1);
     expect(SYSTEM_PROMPT_V1).toContain(`prompt version ${PROMPT_VERSION}`);
   });
+
+  it("compacts price history and invokes analytics tools with audit logging", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            canonical_item_id: "item-1",
+            canonical_name: "Whole Milk UHT",
+            canonical_unit: "l",
+            currency: "UYU",
+            observation_count: 2,
+            min_unit_price: "50.00",
+            max_unit_price: "55.00",
+            median_unit_price: "52.50",
+            latest_unit_price: "55.00",
+            points: [
+              {
+                merchant: "Disco",
+                channel: "in_store",
+                observed_at: "2026-12-20T10:00:00Z",
+                currency: "UYU",
+                unit_price: "50.00",
+                canonical_unit: "l",
+                source_type: "receipt",
+              },
+              {
+                merchant: "Tata",
+                channel: "in_store",
+                observed_at: "2026-12-25T10:00:00Z",
+                currency: "UYU",
+                unit_price: "55.00",
+                canonical_unit: "l",
+                source_type: "receipt",
+              },
+            ],
+          }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ total_cost: "104.00", allocations: [] }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ status: "ok", is_spike: false }),
+          { status: 200 }
+        )
+      );
+
+    const events: AuditEvent[] = [];
+    const bridgeClient = new BridgeClient({
+      baseUrl: "http://127.0.0.1:8000",
+      timeoutMs: 1000,
+      maxRetries: 0,
+      retryBaseDelayMs: 1,
+      fetchFn: fetchMock,
+    });
+    const tools = createMarketOpsTools({
+      bridgeClient,
+      auditLogger: new AuditLogger((e) => events.push(e)),
+      hitlPrompter: async () => false,
+      budgetLimits: {
+        maxEvidenceItems: 5,
+        maxHistoryPoints: 1,
+        maxSnippetChars: 240,
+      },
+    });
+
+    const history = (await tools.getPriceHistory.invoke({
+      canonical_name: "Whole Milk UHT",
+    })) as { ok: boolean; truncated: boolean; returned_points: number };
+    expect(history.ok).toBe(true);
+    expect(history.truncated).toBe(true);
+    expect(history.returned_points).toBe(1);
+
+    const split = (await tools.computeBasketSplit.invoke({
+      items: [{ canonical_name: "Whole Milk UHT", quantity: "2", unit: "l" }],
+    })) as { ok: boolean };
+    expect(split.ok).toBe(true);
+
+    const spike = (await tools.flagPriceSpike.invoke({
+      canonical_name: "Whole Milk UHT",
+    })) as { ok: boolean };
+    expect(spike.ok).toBe(true);
+
+    expect(events.map((e) => e.tool_name)).toEqual([
+      "get_price_history",
+      "compute_basket_split",
+      "flag_price_spike",
+    ]);
+  });
+
+  it("handles config defaults, ansi helpers, and non-TTY HITL fallback", async () => {
+    const { ansi } = await import("../src/ui/ansi.js");
+    const { createCliHitlPrompter } = await import("../src/hooks/hitlGate.js");
+
+    const cfg = loadAgentConfig({
+      AGENT_API_BASE_URL: "http://localhost:8000///",
+      REQUEST_TIMEOUT_MS: "invalid",
+      MAX_RETRIES: "-1",
+      RETRY_BASE_DELAY_MS: "0",
+      CONTEXT_MAX_EVIDENCE_ITEMS: "3",
+    });
+    expect(cfg.apiBaseUrl).toBe("http://localhost:8000");
+    expect(cfg.requestTimeoutMs).toBe(10_000);
+    expect(cfg.maxRetries).toBe(2);
+    expect(cfg.retryBaseDelayMs).toBe(200);
+    expect(cfg.contextMaxEvidenceItems).toBe(3);
+
+    process.env.FORCE_COLOR = "1";
+    delete process.env.NO_COLOR;
+    expect(ansi.bold(ansi.cyan("ok"))).toContain("\x1b[");
+    expect(ansi.dim(ansi.red(ansi.green(ansi.yellow("x"))))).toContain("\x1b[");
+    process.env.NO_COLOR = "1";
+    expect(ansi.green("plain")).toBe("plain");
+    delete process.env.NO_COLOR;
+    delete process.env.FORCE_COLOR;
+
+    const prompter = createCliHitlPrompter();
+    const approved = await prompter({
+      actionName: "confirm_basket_plan",
+      summary: "test",
+      details: {},
+    });
+    expect(approved).toBe(false);
+  });
+
+  it("handles tool validation errors, bridge errors, and default agent model wiring", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ detail: "not found" }), { status: 404 })
+      );
+
+    const events: AuditEvent[] = [];
+    const bridgeClient = new BridgeClient({
+      baseUrl: "http://127.0.0.1:8000",
+      timeoutMs: 1000,
+      maxRetries: 0,
+      retryBaseDelayMs: 1,
+      fetchFn: fetchMock,
+    });
+    const tools = createMarketOpsTools({
+      bridgeClient,
+      auditLogger: new AuditLogger((e) => events.push(e)),
+      hitlPrompter: async () => false,
+      budgetLimits: {
+        maxEvidenceItems: 5,
+        maxHistoryPoints: 5,
+        maxSnippetChars: 240,
+      },
+    });
+
+    await expect(
+      tools.searchPriceEvidence.invoke({ query: "" })
+    ).rejects.toThrow();
+    await expect(tools.getPriceHistory.invoke({})).rejects.toThrow();
+    await expect(
+      tools.computeBasketSplit.invoke({ items: [] })
+    ).rejects.toThrow();
+    await expect(tools.flagPriceSpike.invoke({})).rejects.toThrow();
+    await expect(
+      tools.confirmBasketPlan.invoke({
+        plan_summary: "",
+        currency: "UYU",
+        estimated_total: "10",
+        merchant_count: 0,
+      })
+    ).rejects.toThrow();
+
+    const errSearch = await tools.searchPriceEvidence.invoke({
+      query: "milk",
+    });
+    expect(errSearch).toMatchObject({ ok: false, error_code: "ITEM_NOT_FOUND" });
+
+    const errHistory = await tools.getPriceHistory.invoke({
+      canonical_name: "Whole Milk UHT",
+    });
+    expect(errHistory).toMatchObject({
+      ok: false,
+      error_code: "ITEM_NOT_FOUND",
+    });
+
+    const errSplit = await tools.computeBasketSplit.invoke({
+      items: [{ canonical_name: "Whole Milk UHT", quantity: "1", unit: "l" }],
+    });
+    expect(errSplit).toMatchObject({ ok: false, error_code: "ITEM_NOT_FOUND" });
+
+    const errSpike = await tools.flagPriceSpike.invoke({
+      canonical_name: "Whole Milk UHT",
+    });
+    expect(errSpike).toMatchObject({ ok: false, error_code: "ITEM_NOT_FOUND" });
+
+    expect(events.every((e) => e.status === "error")).toBe(true);
+
+    const { agent } = createMarketOpsAgent({
+      config: loadAgentConfig({ GEMINI_API_KEY: "test-key" }),
+    });
+    expect(agent).toBeDefined();
+
+    const stderrSpy = vi
+      .spyOn(process.stderr, "write")
+      .mockImplementation(() => true);
+    const defaultLogger = new AuditLogger();
+    defaultLogger.record({
+      timestamp: "2026-12-27T00:00:00Z",
+      tool_name: "search_price_evidence",
+      status: "ok",
+      duration_ms: 5,
+    });
+    expect(stderrSpy).toHaveBeenCalledTimes(1);
+    stderrSpy.mockRestore();
+  });
 });

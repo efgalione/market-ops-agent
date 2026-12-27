@@ -356,3 +356,218 @@ def test_flag_price_spike_detects_spike_ok_and_insufficient_data() -> None:
     assert insufficient.status == "insufficient_data"
     assert insufficient.is_spike is False
     assert insufficient.baseline_median is None
+
+
+def test_compute_basket_split_greedy_drop_and_subset_fallback() -> None:
+    item_a = CanonicalItemRecord(
+        id=uuid4(), canonical_name="Item A", category_slug="alimento", default_unit=Unit.UNIT
+    )
+    item_b = CanonicalItemRecord(
+        id=uuid4(), canonical_name="Item B", category_slug="alimento", default_unit=Unit.UNIT
+    )
+    item_c = CanonicalItemRecord(
+        id=uuid4(), canonical_name="Item C", category_slug="alimento", default_unit=Unit.UNIT
+    )
+    # 3 merchants where each item has a different cheapest merchant, but max_merchants=1
+    # forces dropping down to a single merchant covering all 3 items.
+    obs = [
+        ObservationRecord(
+            id=uuid4(),
+            canonical_item_id=item_a.id,
+            merchant="M1",
+            channel="in_store",
+            observed_at=AS_OF - timedelta(days=1),
+            currency="UYU",
+            total_price=Decimal("10.00"),
+            quantity=Decimal("1"),
+            unit=Unit.UNIT,
+            source_type="receipt",
+        ),
+        ObservationRecord(
+            id=uuid4(),
+            canonical_item_id=item_a.id,
+            merchant="M3",
+            channel="in_store",
+            observed_at=AS_OF - timedelta(days=1),
+            currency="UYU",
+            total_price=Decimal("15.00"),
+            quantity=Decimal("1"),
+            unit=Unit.UNIT,
+            source_type="receipt",
+        ),
+        ObservationRecord(
+            id=uuid4(),
+            canonical_item_id=item_b.id,
+            merchant="M2",
+            channel="in_store",
+            observed_at=AS_OF - timedelta(days=1),
+            currency="UYU",
+            total_price=Decimal("10.00"),
+            quantity=Decimal("1"),
+            unit=Unit.UNIT,
+            source_type="receipt",
+        ),
+        ObservationRecord(
+            id=uuid4(),
+            canonical_item_id=item_b.id,
+            merchant="M3",
+            channel="in_store",
+            observed_at=AS_OF - timedelta(days=1),
+            currency="UYU",
+            total_price=Decimal("15.00"),
+            quantity=Decimal("1"),
+            unit=Unit.UNIT,
+            source_type="receipt",
+        ),
+        ObservationRecord(
+            id=uuid4(),
+            canonical_item_id=item_c.id,
+            merchant="M3",
+            channel="in_store",
+            observed_at=AS_OF - timedelta(days=1),
+            currency="UYU",
+            total_price=Decimal("15.00"),
+            quantity=Decimal("1"),
+            unit=Unit.UNIT,
+            source_type="receipt",
+        ),
+    ]
+    repo = InMemoryAnalyticsRepository(items=[item_a, item_b, item_c], observations=obs)
+    res = compute_basket_split(
+        repo,
+        BasketSplitRequest(
+            items=(
+                BasketItemRequest(canonical_name="Item A", quantity=1, unit=Unit.UNIT),
+                BasketItemRequest(canonical_name="Item B", quantity=1, unit=Unit.UNIT),
+                BasketItemRequest(canonical_name="Item C", quantity=1, unit=Unit.UNIT),
+            ),
+            currency="UYU",
+            max_merchants=1,
+            as_of=AS_OF,
+        ),
+    )
+    assert res.merchants_used == ("M3",)
+    assert res.total_cost == Decimal("45.00")
+
+
+def test_flag_price_spike_unknown_item_and_no_valid_obs() -> None:
+    empty_repo = InMemoryAnalyticsRepository(items=[], observations=[])
+    with pytest.raises(ItemNotFoundError):
+        flag_price_spike(empty_repo, PriceSpikeQuery(canonical_name="Unknown Item", as_of=AS_OF))
+
+    coffee = CanonicalItemRecord(
+        id=uuid4(),
+        canonical_name="Ground Coffee",
+        category_slug="alimento",
+        default_unit=Unit.KG,
+    )
+    repo_no_obs = InMemoryAnalyticsRepository(items=[coffee], observations=[])
+    no_obs = flag_price_spike(
+        repo_no_obs, PriceSpikeQuery(canonical_name="Ground Coffee", as_of=AS_OF)
+    )
+    assert no_obs.status == "insufficient_data"
+    assert no_obs.reason == "no price observations found in lookback window"
+
+
+def test_psycopg_analytics_repository_queries_and_error_handling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from market_ops_ingestion.analytics import repository as repo_mod
+    from market_ops_ingestion.analytics.exceptions import RepositoryUnavailableError
+
+    with pytest.raises(ValueError):
+        repo_mod.PsycopgAnalyticsRepository("   ")
+
+    item_id = uuid4()
+    obs_id = uuid4()
+
+    class FakeCursor:
+        def __init__(self, rows: list[tuple[object, ...]]) -> None:
+            self._rows = rows
+
+        def __enter__(self) -> "FakeCursor":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def execute(self, sql: str, params: tuple[object, ...]) -> None:
+            self.sql = sql
+            self.params = params
+
+        def fetchone(self) -> tuple[object, ...] | None:
+            return self._rows[0] if self._rows else None
+
+        def fetchall(self) -> list[tuple[object, ...]]:
+            return self._rows
+
+    class FakeConn:
+        def __init__(self, rows: list[tuple[object, ...]]) -> None:
+            self._rows = rows
+
+        def __enter__(self) -> "FakeConn":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def cursor(self) -> FakeCursor:
+            return FakeCursor(self._rows)
+
+    repo = repo_mod.PsycopgAnalyticsRepository("postgresql://user:pass@localhost:5432/db")
+    assert repo.get_canonical_item() is None
+
+    monkeypatch.setattr(
+        repo_mod.psycopg,
+        "connect",
+        lambda dsn: FakeConn([(item_id, "Whole Milk UHT", "alimento", "l")]),
+    )
+    found = repo.get_canonical_item(canonical_name="Whole Milk UHT")
+    assert found is not None
+    assert found.id == item_id
+    assert found.default_unit == Unit.L
+
+    monkeypatch.setattr(
+        repo_mod.psycopg,
+        "connect",
+        lambda dsn: FakeConn(
+            [
+                (
+                    obs_id,
+                    item_id,
+                    "Disco",
+                    "in_store",
+                    AS_OF - timedelta(days=1),
+                    "UYU",
+                    Decimal("52.00"),
+                    Decimal("1"),
+                    "l",
+                    "receipt",
+                    None,
+                    None,
+                )
+            ]
+        ),
+    )
+    obs_list = repo.list_price_observations(
+        canonical_item_id=item_id,
+        since=AS_OF - timedelta(days=7),
+        until=AS_OF,
+        merchant="Disco",
+        currency="UYU",
+    )
+    assert len(obs_list) == 1
+    assert obs_list[0].merchant == "Disco"
+
+    def _fail_connect(dsn: str) -> object:
+        raise repo_mod.psycopg.OperationalError("connection refused")
+
+    monkeypatch.setattr(repo_mod.psycopg, "connect", _fail_connect)
+    with pytest.raises(RepositoryUnavailableError):
+        repo.get_canonical_item(canonical_item_id=item_id)
+    with pytest.raises(RepositoryUnavailableError):
+        repo.list_price_observations(
+            canonical_item_id=item_id,
+            since=AS_OF - timedelta(days=7),
+            until=AS_OF,
+        )
