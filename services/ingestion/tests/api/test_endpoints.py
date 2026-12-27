@@ -198,5 +198,12 @@ def test_evidence_search_and_analytics_endpoints() -> None:
         json={"canonical_name": "Whole Milk UHT", "as_of": "2026-12-26T12:00:00Z"},
     )
     assert spike_resp.status_code == 200
+
+    # X-Trace-Id propagation and generation
+    generated_trace_resp = client.get("/health")
+    assert generated_trace_resp.headers.get("X-Trace-Id")
+
+    echoed_trace_resp = client.get("/health", headers={"X-Trace-Id": "trace-phase5-check"})
+    assert echoed_trace_resp.headers.get("X-Trace-Id") == "trace-phase5-check"
     assert spike_resp.json()["is_spike"] is True
     assert spike_resp.json()["status"] == "spike"

@@ -8,6 +8,7 @@ export interface AuditEvent {
   readonly tool_name: string;
   readonly status: "ok" | "error" | "approved" | "rejected";
   readonly duration_ms: number;
+  readonly trace_id?: string;
   readonly truncated?: boolean;
   readonly error_code?: string;
   readonly metadata?: Record<string, unknown>;
