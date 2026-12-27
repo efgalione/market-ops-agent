@@ -114,24 +114,43 @@ function createMockClient(
       data: {
         currency: "UYU",
         total_cost: "361.00",
-        single_merchant_baseline_cost: "400.00",
+        single_merchant_baseline: {
+          merchant: "Tienda Inglesa",
+          total_cost: "400.00",
+        },
         estimated_savings: "39.00",
+        merchants_used: ["Disco"],
         allocations: [
           {
+            canonical_item_id: "22222222-2222-4222-8222-222222222222",
+            canonical_name: "Whole Milk UHT",
             merchant: "Disco",
-            subtotal: "116.00",
-            items: [
-              {
-                canonical_name: "Whole Milk UHT",
-                quantity: "2",
-                unit: "l",
-                unit_price: "58.0000",
-                line_total: "116.00",
-              },
-            ],
+            requested_quantity: "2",
+            requested_unit: "l",
+            unit_price: "58.0000",
+            estimated_cost: "116.00",
+            observed_at: "2026-12-27T10:00:00Z",
+          },
+          {
+            canonical_item_id: "33333333-3333-4333-8333-333333333333",
+            canonical_name: "Yerba Mate 1kg",
+            merchant: "Disco",
+            requested_quantity: "1",
+            requested_unit: "kg",
+            unit_price: "245.0000",
+            estimated_cost: "100.00",
+            observed_at: "2026-12-27T10:00:00Z",
           },
         ],
-        unavailable_items: ["Olive Oil 500ml"],
+        uncovered_items: [
+          {
+            canonical_item_id: null,
+            canonical_name: "Olive Oil 500ml",
+            requested_quantity: "1",
+            requested_unit: "unit",
+            reason: "no_observations",
+          },
+        ],
       },
     }),
     askAgent: vi.fn().mockResolvedValue({
