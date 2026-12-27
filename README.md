@@ -93,6 +93,7 @@ Each phase follows an atomic OpenSpec PR cycle:
 - [Phase 2B Hybrid Retrieval Guide](docs/hybrid-retrieval-guide.md) — Dense + BM25 + RRF retrieval flow and local smoke checks.
 - [Phase 3A Analytics & FastAPI Bridge Guide](docs/analytics-api-guide.md) — Deterministic analytics flows, AI patterns, Uvicorn/Postman usage, and SQL verification.
 - [Phase 3B Strands Agent CLI Guide](docs/strands-agent-cli-guide.md) — TypeScript Strands Agent CLI, Zod tool guardrails, context budgets, audit hooks, and HITL gate.
+- [Phase 4 Cadence, Preference Memory & Idempotency Guide](docs/cadence-and-preference-memory-guide.md) — SHA-256 `content_hash` deduplication, deterministic cadence math, and HITL-gated preference memory.
 - [AI Models, Patterns & System Flow](docs/ai-models-and-patterns.md) — Where each Gemini model is used, input/output contracts, real examples, and the deterministic boundary.
 - [Development Workflow (OpenSpec & Atomic PRs)](docs/development-workflow.md) — Branching, commit discipline, and OpenSpec PR gates.
 - [Database Setup & Verification](db/README.md) — Local PostgreSQL + `pgvector` commands and checks.

@@ -87,6 +87,29 @@ test.describe("RAG + Agent Bridge Integration E2E", () => {
     expect(spike.data.status).toBe("ok");
     expect(spike.data.is_spike).toBe(false);
 
+    const cadence = (await tools.getReplenishmentCadence.invoke({
+      canonical_name: "Whole Milk UHT",
+      as_of: "2026-12-26T12:00:00Z",
+    })) as { ok: boolean; data: { classification: string; effective_cadence_days: number } };
+    expect(cadence.ok).toBe(true);
+    expect(cadence.data.classification).toBe("weekly");
+    expect(cadence.data.effective_cadence_days).toBe(10);
+
+    const savedPref = (await tools.updateHouseholdPreference.invoke({
+      action: "upsert",
+      pref_key: "merchant.prefer.disco",
+      pref_type: "preferred_merchant",
+      pref_value: { merchant: "Disco" },
+    })) as { ok: boolean; approved: boolean; status: string };
+    expect(savedPref).toMatchObject({ ok: true, approved: true, status: "saved" });
+
+    const listedPrefs = (await tools.getHouseholdPreferences.invoke({
+      pref_type: "preferred_merchant",
+      limit: 10,
+    })) as { ok: boolean; returned_count: number };
+    expect(listedPrefs.ok).toBe(true);
+    expect(listedPrefs.returned_count).toBe(1);
+
     const confirmed = (await tools.confirmBasketPlan.invoke({
       plan_summary: "2L Milk at Disco + 1kg Rice at Tienda Inglesa",
       currency: "UYU",
@@ -105,6 +128,10 @@ test.describe("RAG + Agent Bridge Integration E2E", () => {
       "get_price_history:ok",
       "compute_basket_split:ok",
       "flag_price_spike:ok",
+      "get_replenishment_cadence:ok",
+      "update_household_preference:approved",
+      "update_household_preference:ok",
+      "get_household_preferences:ok",
       "confirm_basket_plan:approved",
     ]);
   });

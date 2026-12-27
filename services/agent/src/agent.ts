@@ -5,7 +5,7 @@ import { createGeminiCompatibleFetch } from "./client/geminiFetch.js";
 import { loadAgentConfig, type AgentConfig } from "./config.js";
 import { AuditLogger, type AuditSink } from "./hooks/auditHook.js";
 import { createCliHitlPrompter, type HitlPrompter } from "./hooks/hitlGate.js";
-import { SYSTEM_PROMPT_V1 } from "./prompts/system.js";
+import { SYSTEM_PROMPT_V2 } from "./prompts/system.js";
 import { createMarketOpsTools } from "./tools/index.js";
 
 export interface MarketOpsAgentDeps {
@@ -67,7 +67,7 @@ export function createMarketOpsAgent(deps: MarketOpsAgentDeps = {}) {
   const agent = new Agent({
     model,
     tools: tools.all,
-    systemPrompt: SYSTEM_PROMPT_V1,
+    systemPrompt: SYSTEM_PROMPT_V2,
     printer: deps.printer ?? false,
   });
 

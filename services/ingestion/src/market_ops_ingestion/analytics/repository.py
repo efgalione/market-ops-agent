@@ -106,7 +106,7 @@ class PsycopgAnalyticsRepository:
             return None
 
         sql = """
-            SELECT ci.id, ci.canonical_name, c.slug, ci.default_unit
+            SELECT ci.id, ci.canonical_name, c.slug, ci.default_unit, ci.expected_cadence_days
             FROM canonical_items ci
             JOIN categories c ON c.id = ci.category_id
         """
@@ -131,6 +131,7 @@ class PsycopgAnalyticsRepository:
             canonical_name=row[1],
             category_slug=row[2],
             default_unit=Unit(row[3]),
+            expected_cadence_days=row[4] if len(row) > 4 else None,
         )
 
     def list_price_observations(

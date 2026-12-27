@@ -2,8 +2,9 @@
 
 import os
 from typing import Protocol
+from uuid import UUID
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
@@ -11,6 +12,8 @@ from market_ops_ingestion.analytics import (
     AnalyticsRepositoryProtocol,
     BasketSplitRequest,
     BasketSplitResult,
+    CadenceQuery,
+    CadenceResult,
     ItemNotFoundError,
     PriceHistoryQuery,
     PriceHistoryResult,
@@ -19,8 +22,19 @@ from market_ops_ingestion.analytics import (
     PsycopgAnalyticsRepository,
     RepositoryUnavailableError,
     compute_basket_split,
+    detect_replenishment_cadence,
     flag_price_spike,
     get_price_history,
+)
+from market_ops_ingestion.preferences import (
+    HouseholdPreference,
+    PreferenceDeleteResult,
+    PreferenceListResult,
+    PreferenceQuery,
+    PreferenceRepositoryProtocol,
+    PreferenceType,
+    PreferenceUpsertRequest,
+    PsycopgPreferenceRepository,
 )
 from market_ops_ingestion.pricing.exceptions import PricingError
 from market_ops_ingestion.retrieval.models import EvidenceQuery, HybridRetrievalResult
@@ -49,6 +63,14 @@ def _build_default_repository() -> AnalyticsRepositoryProtocol | None:
     if not dsn or not dsn.strip():
         return None
     return PsycopgAnalyticsRepository(dsn)
+
+
+def _build_default_preference_repository() -> PreferenceRepositoryProtocol | None:
+    """Build PsycopgPreferenceRepository from DATABASE_URL when configured."""
+    dsn = os.getenv("DATABASE_URL") or os.getenv("PG_CONN_STR")
+    if not dsn or not dsn.strip():
+        return None
+    return PsycopgPreferenceRepository(dsn)
 
 
 def _build_default_retriever() -> EvidenceRetrieverProtocol | None:
@@ -99,9 +121,21 @@ def _require_retriever(request: Request) -> EvidenceRetrieverProtocol:
     return retriever
 
 
+def _require_preference_repository(request: Request) -> PreferenceRepositoryProtocol:
+    """Fetch configured preference repository or raise HTTP 503."""
+    repo = getattr(request.app.state, "preference_repository", None)
+    if repo is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="preference repository is not configured",
+        )
+    return repo
+
+
 def create_app(
     *,
     analytics_repository: AnalyticsRepositoryProtocol | None = None,
+    preference_repository: PreferenceRepositoryProtocol | None = None,
     retriever: EvidenceRetrieverProtocol | None = None,
     load_env_defaults: bool = False,
 ) -> FastAPI:
@@ -114,6 +148,11 @@ def create_app(
         analytics_repository
         if analytics_repository is not None
         else (_build_default_repository() if load_env_defaults else None)
+    )
+    app.state.preference_repository = (
+        preference_repository
+        if preference_repository is not None
+        else (_build_default_preference_repository() if load_env_defaults else None)
     )
     app.state.retriever = (
         retriever
@@ -172,6 +211,47 @@ def create_app(
     def price_spike(query: PriceSpikeQuery, request: Request) -> PriceSpikeResult:
         repo = _require_repository(request)
         return flag_price_spike(repo, query)
+
+    @app.post("/v1/analytics/cadence", response_model=CadenceResult)
+    def replenishment_cadence(query: CadenceQuery, request: Request) -> CadenceResult:
+        repo = _require_repository(request)
+        return detect_replenishment_cadence(repo, query)
+
+    @app.get("/v1/preferences", response_model=PreferenceListResult)
+    def list_preferences(
+        request: Request,
+        pref_type: PreferenceType | None = None,
+        category_slug: str | None = None,
+        canonical_item_id: UUID | None = None,
+        limit: int = Query(default=20, ge=1, le=50),
+    ) -> PreferenceListResult:
+        repo = _require_preference_repository(request)
+        query = PreferenceQuery(
+            pref_type=pref_type,
+            category_slug=category_slug,
+            canonical_item_id=canonical_item_id,
+            limit=limit,
+        )
+        return repo.list_preferences(query)
+
+    @app.post("/v1/preferences", response_model=HouseholdPreference)
+    def upsert_preference(
+        body: PreferenceUpsertRequest,
+        request: Request,
+    ) -> HouseholdPreference:
+        repo = _require_preference_repository(request)
+        return repo.upsert_preference(body)
+
+    @app.delete("/v1/preferences/{pref_key}", response_model=PreferenceDeleteResult)
+    def delete_preference(pref_key: str, request: Request) -> PreferenceDeleteResult:
+        repo = _require_preference_repository(request)
+        deleted = repo.delete_preference(pref_key)
+        if not deleted:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"preference not found: {pref_key}",
+            )
+        return PreferenceDeleteResult(deleted=True, pref_key=pref_key)
 
     return app
 

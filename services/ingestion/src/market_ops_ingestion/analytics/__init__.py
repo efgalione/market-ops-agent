@@ -2,6 +2,7 @@
 
 from market_ops_ingestion.analytics.engine import (
     compute_basket_split,
+    detect_replenishment_cadence,
     flag_price_spike,
     get_price_history,
 )
@@ -15,6 +16,9 @@ from market_ops_ingestion.analytics.models import (
     BasketItemRequest,
     BasketSplitRequest,
     BasketSplitResult,
+    CadenceClassification,
+    CadenceQuery,
+    CadenceResult,
     CanonicalItemRecord,
     ObservationRecord,
     PriceHistoryPoint,
@@ -38,6 +42,9 @@ __all__ = [
     "BasketItemRequest",
     "BasketSplitRequest",
     "BasketSplitResult",
+    "CadenceClassification",
+    "CadenceQuery",
+    "CadenceResult",
     "CanonicalItemRecord",
     "InMemoryAnalyticsRepository",
     "ItemNotFoundError",
@@ -52,6 +59,7 @@ __all__ = [
     "SingleMerchantBaseline",
     "UncoveredBasketItem",
     "compute_basket_split",
+    "detect_replenishment_cadence",
     "flag_price_spike",
     "get_price_history",
 ]

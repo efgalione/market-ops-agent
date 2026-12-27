@@ -113,9 +113,11 @@ class PostgresObservationRepository:
             INSERT INTO price_observations (
                 id, canonical_item_id, merchant, channel, observed_at,
                 currency, total_price, quantity, unit, source_type,
-                valid_from, valid_to, notes
+                valid_from, valid_to, notes, content_hash
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (content_hash) WHERE content_hash IS NOT NULL DO NOTHING
+            RETURNING id
         """
         ids: list[UUID] = []
         with psycopg.connect(self._dsn) as conn, conn.cursor() as cur:
@@ -136,9 +138,12 @@ class PostgresObservationRepository:
                         obs.valid_from,
                         obs.valid_to,
                         obs.notes,
+                        obs.content_hash,
                     ),
                 )
-                ids.append(obs.observation_id)
+                row = cur.fetchone()
+                if row is not None:
+                    ids.append(row[0])
             conn.commit()
         return ids
 
