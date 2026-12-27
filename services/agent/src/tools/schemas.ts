@@ -115,8 +115,75 @@ export const ConfirmBasketPlanInputSchema = z
   })
   .strict();
 
+export const PreferenceTypeSchema = z.enum([
+  "preferred_merchant",
+  "excluded_merchant",
+  "brand_preference",
+  "cadence_override",
+  "budget_rule",
+  "dietary_note",
+]);
+
+export const GetReplenishmentCadenceInputSchema = z
+  .object({
+    canonical_item_id: z.string().uuid().optional(),
+    canonical_name: NonEmptyTrimmedString.optional(),
+    merchant: NonEmptyTrimmedString.optional(),
+    lookback_days: z.number().int().min(7).max(3650).default(365),
+    min_observations: z.number().int().min(2).max(20).default(2),
+    due_soon_window_days: z.number().int().min(0).max(30).default(3),
+    cadence_override_days: z.number().int().min(1).max(365).optional(),
+    as_of: IsoDateTimeSchema.optional(),
+  })
+  .strict()
+  .refine(
+    (val) => Boolean(val.canonical_item_id || val.canonical_name),
+    "either canonical_item_id or canonical_name is required"
+  );
+
+export const GetHouseholdPreferencesInputSchema = z
+  .object({
+    pref_type: PreferenceTypeSchema.optional(),
+    category_slug: NonEmptyTrimmedString.optional(),
+    canonical_item_id: z.string().uuid().optional(),
+    limit: z.number().int().min(1).max(50).default(20),
+  })
+  .strict();
+
+export const UpdateHouseholdPreferenceInputSchema = z
+  .object({
+    action: z.enum(["upsert", "delete"]),
+    pref_key: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .regex(/^[a-z0-9_.:-]+$/),
+    pref_type: PreferenceTypeSchema.optional(),
+    category_slug: NonEmptyTrimmedString.optional(),
+    canonical_item_id: z.string().uuid().optional(),
+    pref_value: z.record(z.string(), z.unknown()).optional(),
+    notes: NonEmptyTrimmedString.max(500).optional(),
+  })
+  .strict()
+  .refine(
+    (val) =>
+      val.action === "delete" ||
+      (val.pref_type !== undefined && val.pref_value !== undefined),
+    "pref_type and pref_value are required when action is 'upsert'"
+  );
+
 export type SearchPriceEvidenceInput = z.infer<typeof SearchPriceEvidenceInputSchema>;
 export type GetPriceHistoryInput = z.infer<typeof GetPriceHistoryInputSchema>;
 export type ComputeBasketSplitInput = z.infer<typeof ComputeBasketSplitInputSchema>;
 export type FlagPriceSpikeInput = z.infer<typeof FlagPriceSpikeInputSchema>;
 export type ConfirmBasketPlanInput = z.infer<typeof ConfirmBasketPlanInputSchema>;
+export type GetReplenishmentCadenceInput = z.infer<
+  typeof GetReplenishmentCadenceInputSchema
+>;
+export type GetHouseholdPreferencesInput = z.infer<
+  typeof GetHouseholdPreferencesInputSchema
+>;
+export type UpdateHouseholdPreferenceInput = z.infer<
+  typeof UpdateHouseholdPreferenceInputSchema
+>;

@@ -81,24 +81,45 @@ export class BridgeClient {
     this.sleepFn = options.sleepFn ?? defaultSleep;
   }
 
+  async get<TResponse>(path: string): Promise<BridgeResult<TResponse>> {
+    return this.request<TResponse>("GET", path);
+  }
+
   async post<TResponse>(
     path: string,
     payload: unknown
+  ): Promise<BridgeResult<TResponse>> {
+    return this.request<TResponse>("POST", path, payload);
+  }
+
+  async del<TResponse>(path: string): Promise<BridgeResult<TResponse>> {
+    return this.request<TResponse>("DELETE", path);
+  }
+
+  private async request<TResponse>(
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    payload?: unknown
   ): Promise<BridgeResult<TResponse>> {
     const url = `${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
     const maxAttempts = this.maxRetries + 1;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       try {
-        const response = await this.fetchFn(url, {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            accept: "application/json",
-          },
-          body: JSON.stringify(payload),
+        const headers: Record<string, string> = {
+          accept: "application/json",
+        };
+        const init: RequestInit = {
+          method,
+          headers,
           signal: AbortSignal.timeout(this.timeoutMs),
-        });
+        };
+        if (payload !== undefined) {
+          headers["content-type"] = "application/json";
+          init.body = JSON.stringify(payload);
+        }
+
+        const response = await this.fetchFn(url, init);
 
         if (response.ok) {
           const data = (await response.json()) as TResponse;

@@ -41,6 +41,7 @@ class CanonicalItemRecord(BaseModel):
     canonical_name: str
     category_slug: str
     default_unit: Unit
+    expected_cadence_days: int | None = None
 
 
 class ObservationRecord(BaseModel):
@@ -241,4 +242,56 @@ class PriceSpikeResult(BaseModel):
     baseline_count: int
     delta_pct: Decimal | None
     threshold_pct: Decimal
+    reason: str
+
+
+CadenceClassification = Literal[
+    "weekly",
+    "biweekly",
+    "monthly",
+    "irregular",
+    "insufficient_data",
+]
+
+
+class CadenceQuery(BaseModel):
+    """Validated query for deterministic replenishment cadence detection."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    canonical_item_id: UUID | None = None
+    canonical_name: str | None = None
+    merchant: str | None = None
+    lookback_days: int = Field(default=365, ge=7, le=3650)
+    min_observations: int = Field(default=2, ge=2, le=20)
+    due_soon_window_days: int = Field(default=3, ge=0, le=30)
+    cadence_override_days: int | None = Field(default=None, ge=1, le=365)
+    as_of: datetime | None = None
+
+    @model_validator(mode="after")
+    def _check_item_reference(self) -> "CadenceQuery":
+        trimmed = _validate_item_ref(self.canonical_item_id, self.canonical_name)
+        object.__setattr__(self, "canonical_name", trimmed)
+        if self.merchant is not None:
+            m = self.merchant.strip()
+            object.__setattr__(self, "merchant", m if m else None)
+        return self
+
+
+class CadenceResult(BaseModel):
+    """Deterministic replenishment cadence analysis for a canonical item."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    canonical_item_id: UUID
+    canonical_name: str
+    classification: CadenceClassification
+    purchase_event_count: int
+    observed_median_days: Decimal | None
+    effective_cadence_days: int | None
+    last_observed_at: datetime | None
+    next_expected_at: datetime | None
+    days_until_due: int | None
+    is_due_soon: bool
+    is_overdue: bool
     reason: str

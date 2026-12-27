@@ -9,6 +9,9 @@ from market_ops_ingestion.analytics.models import (
     BasketItemAllocation,
     BasketSplitRequest,
     BasketSplitResult,
+    CadenceClassification,
+    CadenceQuery,
+    CadenceResult,
     CanonicalItemRecord,
     ObservationRecord,
     PriceHistoryPoint,
@@ -473,5 +476,115 @@ def flag_price_spike(
         baseline_count=len(prior_obs),
         delta_pct=delta_pct,
         threshold_pct=query.spike_threshold_pct,
+        reason=reason,
+    )
+
+
+def _classify_cadence(cadence_days: int | None) -> CadenceClassification:
+    """Map effective cadence days to a deterministic replenishment bucket."""
+    if cadence_days is None:
+        return "insufficient_data"
+    if cadence_days <= 10:
+        return "weekly"
+    if cadence_days <= 20:
+        return "biweekly"
+    if cadence_days <= 40:
+        return "monthly"
+    return "irregular"
+
+
+def detect_replenishment_cadence(
+    repo: AnalyticsRepositoryProtocol,
+    query: CadenceQuery,
+) -> CadenceResult:
+    """Deterministically infer replenishment cadence and due status from purchase history."""
+    item = repo.get_canonical_item(
+        canonical_item_id=query.canonical_item_id,
+        canonical_name=query.canonical_name,
+    )
+    if item is None:
+        raise ItemNotFoundError("canonical item not found")
+
+    as_of = _resolve_utc(query.as_of)
+    since = as_of - timedelta(days=query.lookback_days)
+    observations = repo.list_price_observations(
+        canonical_item_id=item.id,
+        since=since,
+        until=as_of,
+        merchant=query.merchant,
+    )
+
+    # Collapse multiple observations on the same UTC calendar date into one purchase event.
+    events_by_date: dict[object, datetime] = {}
+    for obs in observations:
+        obs_utc = _resolve_utc(obs.observed_at)
+        event_date = obs_utc.date()
+        prev = events_by_date.get(event_date)
+        if prev is None or obs_utc > prev:
+            events_by_date[event_date] = obs_utc
+
+    ordered_dates = sorted(events_by_date.keys())
+    purchase_event_count = len(ordered_dates)
+    last_observed_at = events_by_date[ordered_dates[-1]] if ordered_dates else None
+
+    observed_median_days: Decimal | None = None
+    if purchase_event_count >= query.min_observations and purchase_event_count >= 2:
+        deltas = [
+            Decimal((ordered_dates[idx] - ordered_dates[idx - 1]).days)  # type: ignore[operator]
+            for idx in range(1, purchase_event_count)
+        ]
+        observed_median_days = _decimal_median(deltas)
+
+    effective_cadence_days: int | None = None
+    cadence_source = "none"
+    if query.cadence_override_days is not None:
+        effective_cadence_days = query.cadence_override_days
+        cadence_source = "preference_override"
+    elif observed_median_days is not None:
+        effective_cadence_days = max(
+            1,
+            int(observed_median_days.to_integral_value(rounding=ROUND_HALF_UP)),
+        )
+        cadence_source = "observed_median"
+    elif item.expected_cadence_days is not None:
+        effective_cadence_days = item.expected_cadence_days
+        cadence_source = "catalog_default"
+
+    classification = _classify_cadence(effective_cadence_days)
+
+    next_expected_at: datetime | None = None
+    days_until_due: int | None = None
+    is_overdue = False
+    is_due_soon = False
+
+    if effective_cadence_days is not None and last_observed_at is not None:
+        next_expected_at = last_observed_at + timedelta(days=effective_cadence_days)
+        days_until_due = (next_expected_at.date() - as_of.date()).days
+        is_overdue = days_until_due < 0
+        is_due_soon = 0 <= days_until_due <= query.due_soon_window_days
+
+    if classification == "insufficient_data":
+        reason = (
+            f"insufficient purchase events ({purchase_event_count} < {query.min_observations}) "
+            "and no fallback cadence configured"
+        )
+    else:
+        reason = (
+            f"classified as {classification} ({effective_cadence_days}d via {cadence_source}) "
+            f"across {purchase_event_count} purchase event(s)"
+        )
+
+    return CadenceResult(
+        canonical_item_id=item.id,
+        canonical_name=item.canonical_name,
+        classification=classification,
+        purchase_event_count=purchase_event_count,
+        observed_median_days=observed_median_days,
+        effective_cadence_days=effective_cadence_days,
+        last_observed_at=last_observed_at,
+        next_expected_at=next_expected_at,
+        days_until_due=days_until_due,
+        is_due_soon=is_due_soon,
+        is_overdue=is_overdue,
         reason=reason,
     )

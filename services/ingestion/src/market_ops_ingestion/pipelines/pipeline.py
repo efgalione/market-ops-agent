@@ -1,8 +1,11 @@
 """Haystack ingestion pipeline wiring extraction, resolution, unit math, and indexing."""
 
+import hashlib
+import json
 from collections.abc import Sequence
+from datetime import UTC
 from typing import Protocol
-from uuid import UUID, uuid4
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from haystack import Document
 from haystack.document_stores.types import DuplicatePolicy
@@ -59,6 +62,33 @@ def build_observation_document_text(
     return " | ".join(parts)
 
 
+def compute_observation_content_hash(
+    receipt: ExtractedReceipt,
+    item: ExtractedLineItem,
+    *,
+    line_index: int,
+) -> str:
+    """Compute a deterministic SHA-256 content hash for idempotent observation ingestion."""
+    observed_utc = (
+        receipt.observed_at.replace(tzinfo=UTC)
+        if receipt.observed_at.tzinfo is None
+        else receipt.observed_at.astimezone(UTC)
+    )
+    payload = {
+        "merchant": receipt.merchant.strip().casefold(),
+        "channel": receipt.channel.value,
+        "observed_at": observed_utc.isoformat(),
+        "currency": receipt.currency,
+        "total_price": format(item.total_price.normalize(), "f"),
+        "quantity": format(item.quantity.normalize(), "f"),
+        "unit": item.unit.value,
+        "raw_item_name": " ".join(item.raw_item_name.strip().casefold().split()),
+        "line_index": line_index,
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def build_haystack_document(
     observation: IngestedObservation,
     *,
@@ -66,6 +96,11 @@ def build_haystack_document(
     embedding: list[float],
 ) -> Document:
     """Construct a Haystack Document with structured metadata for Phase 2B filtering."""
+    doc_id = (
+        str(uuid5(NAMESPACE_URL, observation.content_hash))
+        if observation.content_hash is not None
+        else str(observation.observation_id)
+    )
     meta: dict[str, object] = {
         "observation_id": str(observation.observation_id),
         "canonical_item_id": str(observation.canonical_item_id),
@@ -81,9 +116,10 @@ def build_haystack_document(
         "unit_price": str(observation.normalized_price.unit_price),
         "canonical_unit": observation.normalized_price.canonical_unit.value,
         "prompt_version": observation.prompt_version,
+        "content_hash": observation.content_hash,
     }
     return Document(
-        id=str(observation.observation_id),
+        id=doc_id,
         content=build_observation_document_text(observation, raw_item_name),
         meta=meta,
         embedding=embedding,
@@ -96,6 +132,7 @@ def _to_ingested_observation(
     resolution: ResolutionResult,
     *,
     prompt_version: str,
+    line_index: int,
 ) -> IngestedObservation:
     """Validate deterministic unit math via Phase 1B before persistence."""
     assert resolution.canonical_item_id is not None
@@ -129,6 +166,7 @@ def _to_ingested_observation(
         notes=item.notes,
         normalized_price=normalized,
         prompt_version=prompt_version,
+        content_hash=compute_observation_content_hash(receipt, item, line_index=line_index),
     )
 
 
@@ -158,7 +196,7 @@ class IngestionPipeline:
         matched_pairs: list[tuple[IngestedObservation, str]] = []
         unresolved: list[ResolutionResult] = []
 
-        for item in receipt.items:
+        for line_index, item in enumerate(receipt.items):
             resolution = self._resolver.resolve(item.raw_item_name)
             if resolution.status is ResolutionStatus.UNRESOLVED:
                 unresolved.append(resolution)
@@ -168,6 +206,7 @@ class IngestionPipeline:
                 item,
                 resolution,
                 prompt_version=extraction.prompt_version,
+                line_index=line_index,
             )
             matched_pairs.append((observation, item.raw_item_name))
 
@@ -177,23 +216,38 @@ class IngestionPipeline:
                 ingested=(),
                 unresolved_items=tuple(unresolved),
                 indexed_document_ids=(),
+                skipped_duplicates=0,
             )
 
         observations = [obs for obs, _ in matched_pairs]
-        self._repository.save_observations(observations)
+        saved_ids = set(self._repository.save_observations(observations))
+        new_pairs = [
+            (obs, raw_name) for obs, raw_name in matched_pairs if obs.observation_id in saved_ids
+        ]
+        skipped_duplicates = len(matched_pairs) - len(new_pairs)
 
-        texts = [build_observation_document_text(obs, raw_name) for obs, raw_name in matched_pairs]
+        if not new_pairs:
+            return IngestionReport(
+                extraction=extraction,
+                ingested=(),
+                unresolved_items=tuple(unresolved),
+                indexed_document_ids=(),
+                skipped_duplicates=skipped_duplicates,
+            )
+
+        texts = [build_observation_document_text(obs, raw_name) for obs, raw_name in new_pairs]
         embeddings = self._embedder.embed_texts(texts)
 
         documents = [
             build_haystack_document(obs, raw_item_name=raw_name, embedding=emb)
-            for (obs, raw_name), emb in zip(matched_pairs, embeddings, strict=True)
+            for (obs, raw_name), emb in zip(new_pairs, embeddings, strict=True)
         ]
-        self._document_store.write_documents(documents, policy=DuplicatePolicy.OVERWRITE)
+        self._document_store.write_documents(documents, policy=DuplicatePolicy.SKIP)
 
         return IngestionReport(
             extraction=extraction,
-            ingested=tuple(observations),
+            ingested=tuple(obs for obs, _ in new_pairs),
             unresolved_items=tuple(unresolved),
             indexed_document_ids=tuple(doc.id for doc in documents),
+            skipped_duplicates=skipped_duplicates,
         )

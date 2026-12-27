@@ -13,6 +13,7 @@ from market_ops_ingestion.analytics import (
     ObservationRecord,
 )
 from market_ops_ingestion.api import create_app
+from market_ops_ingestion.preferences import InMemoryPreferenceRepository
 from market_ops_ingestion.pricing.models import Unit
 from market_ops_ingestion.retrieval.models import (
     EvidenceQuery,
@@ -135,8 +136,13 @@ def build_e2e_app():
         ),
     ]
     repo = InMemoryAnalyticsRepository(items=[milk, rice], observations=observations)
+    pref_repo = InMemoryPreferenceRepository()
     retriever = _DeterministicE2ERetriever(milk.id)
-    return create_app(analytics_repository=repo, retriever=retriever)
+    return create_app(
+        analytics_repository=repo,
+        preference_repository=pref_repo,
+        retriever=retriever,
+    )
 
 
 if __name__ == "__main__":

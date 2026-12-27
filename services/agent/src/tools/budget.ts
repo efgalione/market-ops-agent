@@ -148,3 +148,47 @@ export function compactPriceHistoryResult(
     points: compactedPoints,
   };
 }
+
+export interface RawHouseholdPreference {
+  readonly id: string;
+  readonly pref_key: string;
+  readonly pref_type: string;
+  readonly category_slug?: string | null;
+  readonly canonical_item_id?: string | null;
+  readonly pref_value: Record<string, unknown>;
+  readonly notes?: string | null;
+  readonly updated_at: string;
+}
+
+export interface RawPreferenceListResult {
+  readonly preferences: readonly RawHouseholdPreference[];
+  readonly count: number;
+}
+
+export function compactPreferencesResult(
+  raw: RawPreferenceListResult,
+  limits: ContextBudgetLimits
+) {
+  const sliced = raw.preferences.slice(0, limits.maxEvidenceItems);
+  const truncated = raw.preferences.length > limits.maxEvidenceItems;
+
+  const preferences = sliced.map((pref) => ({
+    pref_key: pref.pref_key,
+    pref_type: pref.pref_type,
+    category_slug: pref.category_slug ?? null,
+    canonical_item_id: pref.canonical_item_id ?? null,
+    pref_value: pref.pref_value,
+    notes: pref.notes
+      ? sanitizeAndWrapUntrustedText(pref.notes, limits.maxSnippetChars).wrapped
+      : null,
+    updated_at: pref.updated_at,
+  }));
+
+  return {
+    ok: true as const,
+    total_count: raw.count,
+    returned_count: preferences.length,
+    truncated,
+    preferences,
+  };
+}

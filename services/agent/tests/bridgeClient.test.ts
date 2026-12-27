@@ -178,4 +178,38 @@ describe("BridgeClient", () => {
       message: "ECONNREFUSED",
     });
   });
+
+  it("supports GET and DELETE requests through the shared retry handler", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ count: 0, preferences: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ deleted: true, pref_key: "k1" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      );
+
+    const client = new BridgeClient({
+      baseUrl: "http://127.0.0.1:8000",
+      timeoutMs: 1000,
+      maxRetries: 0,
+      retryBaseDelayMs: 1,
+      fetchFn: fetchMock,
+    });
+
+    const getRes = await client.get("/v1/preferences?limit=10");
+    const delRes = await client.del("/v1/preferences/k1");
+
+    expect(getRes).toEqual({ ok: true, data: { count: 0, preferences: [] } });
+    expect(delRes).toEqual({
+      ok: true,
+      data: { deleted: true, pref_key: "k1" },
+    });
+  });
 });

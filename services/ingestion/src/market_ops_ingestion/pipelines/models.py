@@ -162,6 +162,7 @@ class IngestedObservation(BaseModel):
     notes: str | None = None
     normalized_price: NormalizedPrice
     prompt_version: NonEmptyStr
+    content_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 class IngestionReport(BaseModel):
@@ -173,3 +174,4 @@ class IngestionReport(BaseModel):
     ingested: tuple[IngestedObservation, ...] = ()
     unresolved_items: tuple[ResolutionResult, ...] = ()
     indexed_document_ids: tuple[str, ...] = ()
+    skipped_duplicates: int = Field(default=0, ge=0)
