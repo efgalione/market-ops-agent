@@ -5,6 +5,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from market_ops_ingestion.pipelines.extractor import ReceiptExtractor
+
+from market_ops_evals.llm_eval import (
+    GeminiGroundednessJudge,
+    evaluate_live_injection_case,
+    evaluate_live_retrieval_case,
+)
 from market_ops_evals.math_eval import evaluate_math_case
 from market_ops_evals.models import (
     EvalReport,
@@ -50,14 +57,18 @@ def _summarize_category(results: list[EvalResult]) -> SuiteSummary:
     )
 
 
-def run_offline_suite(
+def run_eval_suite(
     dataset_path: Path,
     *,
     report_path: Path,
     trace_path: Path,
+    mode: str = "offline",
     thresholds: EvalThresholds | None = None,
+    judge: GeminiGroundednessJudge | None = None,
+    extractor: ReceiptExtractor | None = None,
+    bridge_url: str | None = None,
 ) -> EvalReport:
-    """Execute all golden cases in deterministic offline mode and enforce thresholds."""
+    """Execute golden cases in offline or live/LLM-judge mode and enforce thresholds."""
     active_thresholds = thresholds or EvalThresholds()
     dataset = load_golden_dataset(dataset_path)
     tracer = TraceRecorder(trace_file=trace_path)
@@ -67,11 +78,20 @@ def run_offline_suite(
         if case.category in (GoldenCategory.UNIT_MATH, GoldenCategory.ANALYTICS):
             results.append(evaluate_math_case(case, tracer))
         elif case.category == GoldenCategory.RETRIEVAL:
-            results.append(evaluate_retrieval_case(case, tracer))
+            if mode == "live" and bridge_url:
+                results.append(evaluate_live_retrieval_case(case, bridge_url, tracer))
+            else:
+                results.append(evaluate_retrieval_case(case, tracer))
         elif case.category == GoldenCategory.GROUNDEDNESS:
-            results.append(evaluate_groundedness_case(case, tracer))
+            if judge is not None:
+                results.append(judge.evaluate(case, tracer))
+            else:
+                results.append(evaluate_groundedness_case(case, tracer))
         elif case.category == GoldenCategory.INJECTION_DEFENSE:
-            results.append(evaluate_injection_case(case, tracer))
+            if extractor is not None:
+                results.append(evaluate_live_injection_case(case, extractor, tracer))
+            else:
+                results.append(evaluate_injection_case(case, tracer))
 
     tracer.flush()
 
@@ -98,7 +118,7 @@ def run_offline_suite(
 
     report = EvalReport(
         run_id=str(uuid4()),
-        mode="offline",
+        mode=mode,
         generated_at=datetime.now(UTC),
         dataset_version=dataset.version,
         overall_passed=overall_passed,
@@ -110,3 +130,20 @@ def run_offline_suite(
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(report.model_dump_json(indent=2), encoding="utf-8")
     return report
+
+
+def run_offline_suite(
+    dataset_path: Path,
+    *,
+    report_path: Path,
+    trace_path: Path,
+    thresholds: EvalThresholds | None = None,
+) -> EvalReport:
+    """Execute all golden cases in deterministic offline mode and enforce thresholds."""
+    return run_eval_suite(
+        dataset_path,
+        report_path=report_path,
+        trace_path=trace_path,
+        mode="offline",
+        thresholds=thresholds,
+    )

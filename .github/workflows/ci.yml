@@ -147,3 +147,10 @@ jobs:
 
       - name: Run offline golden evaluation suite
         run: uv run python run_evals.py --mode offline
+
+      - name: Run Tier 2 LLM-judge evaluation suite (when GEMINI_API_KEY is set)
+        if: env.GEMINI_API_KEY != ''
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HAYSTACK_TELEMETRY_ENABLED: "False"
+        run: uv run python run_evals.py --mode offline --judge

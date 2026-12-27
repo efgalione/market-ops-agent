@@ -85,7 +85,7 @@ Every PR strictly follows this commit discipline (every commit **must** include 
   - Purchase-interval modeling
   - Long-term preference memory
   - Idempotent ingestion (content hashing / upserts to prevent duplicate observations)
-- *Phase 5:* Offline evaluation harness in `evals/` (golden dataset of 25–40 tricky receipts/queries), groundedness & unit-math accuracy checks, and tracing.
+- *Phase 5:* Offline evaluation harness in `evals/` (golden dataset of 25–40 tricky receipts/queries), two-tier groundedness & unit-math accuracy checks (`--mode offline` deterministic CI gate + `--mode live` / `--judge` LLM-in-the-loop & LLM-as-a-Judge when `GEMINI_API_KEY` is configured), and tracing.
   - Golden datasets
   - Automated RAG groundedness & faithfulness checks
   - Deterministic math regression assertions and end-to-end tracing

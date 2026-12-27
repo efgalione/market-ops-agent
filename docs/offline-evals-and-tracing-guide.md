@@ -31,12 +31,16 @@ Outputs:
 - Structured JSONL trace spans: `evals/reports/traces.jsonl`
 - `NO_COLOR`-aware terminal summary (exits `0` only if all regression thresholds pass).
 
-### Live Mode (Local Stack)
+### Live / LLM-as-a-Judge Mode (`--judge` & `--mode live`)
 
-When the FastAPI bridge (`services/ingestion`) is running locally:
+When `GEMINI_API_KEY` is configured in `.env` (or environment):
 
 ```bash
 cd evals
+# Tier 2 LLM-as-a-Judge (Gemini groundedness) + live ReceiptExtractor (injection_defense)
+uv run python run_evals.py --mode offline --judge
+
+# Full live mode (requires FastAPI bridge running at --bridge-url + GEMINI_API_KEY)
 uv run python run_evals.py --mode live --bridge-url http://127.0.0.1:8000
 ```
 

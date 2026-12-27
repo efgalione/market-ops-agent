@@ -172,3 +172,14 @@ class TraceSpan(BaseModel):
     duration_ms: float = Field(ge=0.0)
     timestamp: datetime
     attributes: dict[str, str | int | float | bool] = Field(default_factory=dict)
+
+
+class JudgeVerdict(BaseModel):
+    """Structured LLM-as-a-Judge verdict for semantic groundedness & faithfulness."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    grounded: bool
+    faithful_to_evidence: bool
+    abstained_appropriately: bool
+    reason: str = Field(min_length=1)
