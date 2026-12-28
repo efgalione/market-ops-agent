@@ -345,3 +345,165 @@ def test_embedding_batches_respect_the_per_minute_input_budget(monkeypatch) -> N
 
     assert call_times == [0.0, 60.0, 60.0]
     assert sleep_durations == [60.0]
+
+
+def test_persist_sipc_relational_data_and_schema_guards(monkeypatch) -> None:
+    from uuid import uuid4
+
+    manifest, mapping_sha256 = load_manifest()
+    snapshot = load_snapshot()
+
+    class _FakeCursor:
+        def __init__(self, rows: list[tuple[object, ...]]) -> None:
+            self._rows = rows
+            self._last_sql = ""
+            self.executed: list[tuple[str, object]] = []
+
+        def __enter__(self) -> "_FakeCursor":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def execute(self, sql: str, params: object = None) -> None:
+            self._last_sql = sql
+            self.executed.append((sql, params))
+
+        def fetchall(self) -> list[tuple[object, ...]]:
+            if "JOIN categories" not in self._last_sql:
+                return [(row[0], row[1]) for row in self._rows]
+            return self._rows
+
+    class _FakeConn:
+        def __init__(self, rows: list[tuple[object, ...]]) -> None:
+            self.cursor_obj = _FakeCursor(rows)
+            self.committed = False
+            self.sql_executed: list[str] = []
+
+        def __enter__(self) -> "_FakeConn":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def cursor(self) -> _FakeCursor:
+            return self.cursor_obj
+
+        def execute(self, sql: str, *, prepare: bool = True) -> None:
+            self.sql_executed.append(sql)
+
+        def commit(self) -> None:
+            self.committed = True
+
+    canonical_rows = [
+        (uuid4(), item.name, item.category, item.unit.value) for item in manifest.canonical_items
+    ]
+    conn = _FakeConn(canonical_rows)
+    monkeypatch.setattr(sipc_seed.psycopg, "connect", lambda dsn: conn)
+
+    counts = sipc_seed.persist_sipc_relational_data(
+        snapshot, manifest=manifest, dsn="postgresql://test/db"
+    )
+    assert counts["store_declarations"] == sum(
+        len(article.store_declarations) for article in snapshot.articles
+    )
+    assert counts["price_events"] == sum(len(article.price_events) for article in snapshot.articles)
+    assert conn.committed is True
+
+    embedder = _StubEmbedder()
+    store = _RetryingDocumentStore(fail_on_call=None)
+    monkeypatch.setattr(sipc_seed, "MAX_EMBEDDING_INPUTS_PER_MINUTE", 10_000)
+    report = sipc_seed.import_sipc_snapshot(
+        snapshot,
+        manifest=manifest,
+        mapping_sha256=mapping_sha256,
+        dsn="postgresql://test/db",
+        embedder=embedder,
+        document_store=store,
+    )
+    assert report["indexed_documents"] == report["document_payloads"]
+    assert report["indexed_documents"] > 0
+
+    missing_conn = _FakeConn(canonical_rows[:-1])
+    monkeypatch.setattr(sipc_seed.psycopg, "connect", lambda dsn: missing_conn)
+    with pytest.raises(ValueError, match="missing from PostgreSQL"):
+        sipc_seed.persist_sipc_relational_data(
+            snapshot, manifest=manifest, dsn="postgresql://test/db"
+        )
+
+    bad_rows = [
+        (canonical_rows[0][0], canonical_rows[0][1], "wrong_category", canonical_rows[0][3]),
+        *canonical_rows[1:],
+    ]
+    mismatch_conn = _FakeConn(bad_rows)
+    monkeypatch.setattr(sipc_seed.psycopg, "connect", lambda dsn: mismatch_conn)
+    with pytest.raises(ValueError, match="canonical item schema differs"):
+        sipc_seed.persist_sipc_relational_data(
+            snapshot, manifest=manifest, dsn="postgresql://test/db"
+        )
+
+
+def test_apply_phase8_migration_and_capture_to_file(monkeypatch, tmp_path) -> None:
+    executed_sql: list[str] = []
+
+    class _MigrationConn:
+        def __enter__(self) -> "_MigrationConn":
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def execute(self, sql: str, *, prepare: bool = True) -> None:
+            assert prepare is False
+            executed_sql.append(sql)
+
+        def commit(self) -> None:
+            pass
+
+    migration_file = tmp_path / "migration.sql"
+    migration_file.write_text("SELECT 1;", encoding="utf-8")
+    monkeypatch.setattr(sipc_seed.psycopg, "connect", lambda dsn: _MigrationConn())
+    sipc_seed.apply_phase8_migration(dsn="postgresql://test/db", migration_path=migration_file)
+    assert executed_sql == ["SELECT 1;"]
+
+    manifest, _ = load_manifest()
+    snapshot = load_snapshot()
+    monkeypatch.setattr(
+        sipc_seed,
+        "capture_sipc_snapshot",
+        lambda m, *, mapping_sha256: snapshot,
+    )
+    out_path = tmp_path / "out" / "snapshot.json"
+    summary = sipc_seed.capture_to_file(snapshot_path=out_path)
+    assert out_path.exists()
+    assert summary["articles"] == len(manifest.articles)
+
+    monkeypatch.setattr(sipc_seed, "MAX_SNAPSHOT_BYTES", 10)
+    with pytest.raises(ValueError, match="maximum allowed is 10"):
+        sipc_seed.capture_to_file(snapshot_path=out_path)
+
+
+def test_sipc_cli_dispatch(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(sipc_seed, "capture_to_file", lambda **kwargs: {"articles": 30})
+    monkeypatch.setattr("sys.argv", ["sipc_seed", "capture"])
+    sipc_seed._run_cli()
+    assert '"articles": 30' in capsys.readouterr().out
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setattr("sys.argv", ["sipc_seed", "migrate"])
+    with pytest.raises(RuntimeError, match="DATABASE_URL must be set"):
+        sipc_seed._run_cli()
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://test/db")
+    monkeypatch.setattr(sipc_seed, "apply_phase8_migration", lambda **kwargs: None)
+    sipc_seed._run_cli()
+    assert "Phase 8 database migration applied." in capsys.readouterr().out
+
+    monkeypatch.setattr(
+        sipc_seed,
+        "import_sipc_snapshot",
+        lambda *args, **kwargs: {"indexed_documents": 10},
+    )
+    monkeypatch.setattr("sys.argv", ["sipc_seed", "import"])
+    sipc_seed._run_cli()
+    assert '"indexed_documents": 10' in capsys.readouterr().out

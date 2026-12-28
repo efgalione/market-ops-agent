@@ -545,6 +545,9 @@ def test_psycopg_analytics_repository_queries_and_error_handling(
                     "receipt",
                     None,
                     None,
+                    None,
+                    None,
+                    None,
                 )
             ]
         ),
