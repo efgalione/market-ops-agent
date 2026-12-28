@@ -4,7 +4,7 @@
 
 - [x] 1.1 Add production Dockerfiles for ingestion and agent; preserve local port defaults while honoring Railway `PORT`, and verify Docker builds plus health endpoints.
 - [x] 1.2 Add a web container that serves the built UI and proxies relative API paths to private service URLs; verify route rewriting, proxy configuration, and that production assets contain no server-side secrets.
-- [ ] 1.3 Use Railway's managed PostgreSQL service with its `vector` extension; verify the existing initialization SQL scripts can be applied through a Railway database connection without exposing a public database endpoint.
+- [x] 1.3 Use Railway's managed PostgreSQL service with its `vector` extension; verify the existing initialization SQL scripts can be applied through a Railway database connection without exposing a public database endpoint.
 
 ## 2. Railway CI/CD Workflow
 
