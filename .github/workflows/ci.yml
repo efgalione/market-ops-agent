@@ -196,13 +196,13 @@ jobs:
         include:
           - service: ingestion
             context: ./services/ingestion
-            port: 8000
+            port: 18000
           - service: agent
             context: ./services/agent
-            port: 3001
+            port: 18001
           - service: web
             context: ./services/web
-            port: 8080
+            port: 18080
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
