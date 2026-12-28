@@ -1,4 +1,4 @@
-# Market Ops Agent
+# 🛒 Market Ops Agent 🧠
 
 A **Household Grocery & Pharmacy Price Intelligence Agent** that helps you compare real unit prices (`$/kg`, `$/L`, `$/unit`) across supermarkets, pharmacies, and local markets (*ferias*), track price spikes, and split your shopping list to save money.
 
@@ -7,11 +7,15 @@ A **Household Grocery & Pharmacy Price Intelligence Agent** that helps you compa
 
 Categories tracked: Drogueria & Cleaning, Pantry & Dry Food, Produce & Farmers Market, Household Hygiene, Personal Care, Meat & Poultry, and Frozen Foods.
 
-**Live Demo**: [https://market-ops-agent.up.railway.app/](https://market-ops-agent.up.railway.app/) — Deployed on **Railway**.
+## 🚀 Live Demo
+
+[https://market-ops-agent.up.railway.app/](https://market-ops-agent.up.railway.app/) — Deployed on **Railway**.
+
+https://github.com/user-attachments/assets/0dafae2b-8550-40c3-80a5-21a66a134d25
 
 > **Notice:** This public demo runs on the **Gemini API free tier** with shared rate limits and quota, and exposes unauthenticated demo endpoints. Please use it responsibly and with caution—avoid automated load, excessive requests, or submitting private or sensitive data.
 
-## Quick Start
+## ⚡ Quick Start
 
 Open four terminals at the project root and run one command block in each:
 
@@ -48,13 +52,13 @@ npm run dev
 Open **http://127.0.0.1:5173**.
 See [`db/README.md`](db/README.md) for database connection details, seed verification queries, and volume reset instructions.
 
-## Tech Stack
+## 🛠️ Tech Stack
 
 - **Python 3.11+:** `uv` / `poetry`, `pydantic`, `pytest`, `ruff`, Haystack (`pgvector-haystack`), FastAPI
 - **TypeScript (Node.js 20+):** Strands Agents SDK, `zod`, `vitest`, `eslint`
 - **Database & Infra:** Docker Compose with `pgvector/pgvector` (PostgreSQL + `pgvector`)
 
-## Repository Structure
+## 📁 Repository Structure
 
 ```text
 market-ops-agent/
@@ -71,7 +75,7 @@ market-ops-agent/
 └── initial_prompt.md         # Project kickoff prompt and roadmap
 ```
 
-## Incremental Roadmap
+## 🛣️ Incremental Roadmap
 
 - [x] **Phase 1A:** Docker + PostgreSQL/`pgvector` setup, relational schema (`categories`, `canonical_items`, `price_observations`), and seed data.
 - [x] **Phase 1B:** Python project setup, deterministic `Decimal` unit-price normalizer, and unit tests.
@@ -94,7 +98,7 @@ Each phase follows an atomic OpenSpec PR cycle:
 7. **Merge PR to `main`:** Land the atomic phase PR.
 8. **Separate archive PR:** Branch `chore/archive-phase-X` from `main`, run `openspec archive <name> --yes` to sync delta specs into `openspec/specs/` and move the change to `openspec/changes/archive/`.
 
-## Technical Documentation
+## 📚 Technical Documentation
 
 - [Phase 1 Database Foundation & Deterministic Pricing Guide](docs/phase-1-foundation-and-pricing-guide.md) — PostgreSQL/`pgvector` schema, seed data, and exact `Decimal` unit-price normalization.
 - [System Architecture & AI Patterns](docs/architecture.md) — Layered architecture, Mermaid diagrams, AI engineering patterns, and SDK matrix.
@@ -112,7 +116,7 @@ Each phase follows an atomic OpenSpec PR cycle:
 - [Database Setup & Verification](db/README.md) — Local PostgreSQL + `pgvector` commands and checks.
 - [Workspace Skill: `agent-rag-openspec`](.agents/skills/agent-rag-openspec/SKILL.md) — Reusable workflow skill for coding agents.
 
-## Credits
+## ✨ Credits
 
 Core phases 1–6 were implemented at no cost using **Antigravity + VS Code** on Google's **free-tier quota** (with limited quota that required plenty of patience waiting between runs):
 
@@ -124,6 +128,6 @@ Following core phases 1–6, I'm implementing the next enhancement phases at no 
 - **Model:** GitHub Copilot model selected in VS Code.
 - **Permissions:** Auto
 
-## Author
+## 👨‍💻 Author
 
 Created by [Esteban Fernandez Galione](https://www.linkedin.com/in/efgalione/) · [GitHub repository](https://github.com/efgalione/market-ops-agent/)
