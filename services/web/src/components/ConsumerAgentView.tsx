@@ -11,10 +11,17 @@ import { CostMeter } from "./ai/cost-meter.tsx";
 import { MarkdownContent } from "./ai/markdown-content.tsx";
 import { MessageBubble } from "./ai/message-bubble.tsx";
 import { PromptInput } from "./ai/prompt-input.tsx";
+import {
+  GATE_STORAGE_KEYS,
+  LinkedInGateModal,
+  readStorage,
+  writeStorage,
+} from "./LinkedInGateModal.tsx";
 import { Button } from "./ui/button.tsx";
 
 interface ConsumerAgentViewProps {
   client: MarketOpsClient;
+  onAdminUnlock?: () => void;
 }
 
 interface ChatMessage {
@@ -170,7 +177,10 @@ function getApprovalTitle(action: string): string {
   }
 }
 
-export function ConsumerAgentView({ client }: ConsumerAgentViewProps) {
+export function ConsumerAgentView({
+  client,
+  onAdminUnlock,
+}: ConsumerAgentViewProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isResolving, setIsResolving] = useState(false);
@@ -180,6 +190,13 @@ export function ConsumerAgentView({ client }: ConsumerAgentViewProps) {
     ReturnType<typeof getSafeActivity>
   >([]);
   const [retryAction, setRetryAction] = useState<RetryAction | null>(null);
+  const [askCount, setAskCount] = useState(
+    () => Number(readStorage(GATE_STORAGE_KEYS.asks) ?? "0") || 0
+  );
+  const [isVerified, setIsVerified] = useState(
+    () => readStorage(GATE_STORAGE_KEYS.verified) === "true"
+  );
+  const [isGateOpen, setIsGateOpen] = useState(false);
   const nextMessageId = useRef(0);
 
   function addMessage(role: ChatMessage["role"], content: string) {
@@ -210,6 +227,12 @@ export function ConsumerAgentView({ client }: ConsumerAgentViewProps) {
 
     if (!retry) {
       addMessage("user", prompt);
+      const nextAsks = askCount + 1;
+      setAskCount(nextAsks);
+      writeStorage(GATE_STORAGE_KEYS.asks, String(nextAsks));
+      if (!isVerified && nextAsks >= 2) {
+        setIsGateOpen(true);
+      }
     }
     setRetryAction(null);
     setActivity([]);
@@ -386,6 +409,18 @@ export function ConsumerAgentView({ client }: ConsumerAgentViewProps) {
         pending={isLoading}
         onSubmit={(prompt) => {
           void askAgent(prompt);
+        }}
+      />
+
+      <LinkedInGateModal
+        open={isGateOpen}
+        onClose={() => setIsGateOpen(false)}
+        onVerified={() => {
+          setIsVerified(true);
+          setIsGateOpen(false);
+          writeStorage(GATE_STORAGE_KEYS.verified, "true");
+          writeStorage(GATE_STORAGE_KEYS.admin, "true");
+          onAdminUnlock?.();
         }}
       />
     </section>
