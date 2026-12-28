@@ -62,6 +62,10 @@ class GoldenCase(BaseModel):
     fixtures: list[EvidenceFixtureDoc] = Field(default_factory=list)
     candidate_response: str | None = None
     expected_decimal: str | None = None
+    expected_min_savings_pct: str | None = None
+    expected_max_savings_pct: str | None = None
+    expected_baseline_median: str | None = None
+    expected_next_expected_date: date | None = None
     expected_unit: str | None = None
     expected_bool: bool | None = None
     expected_label: str | None = None
@@ -71,12 +75,31 @@ class GoldenCase(BaseModel):
     expected_abstention: bool = False
     tags: list[str] = Field(default_factory=list)
 
-    @field_validator("expected_decimal")
+    @field_validator(
+        "expected_decimal",
+        "expected_min_savings_pct",
+        "expected_max_savings_pct",
+        "expected_baseline_median",
+        mode="before",
+    )
     @classmethod
-    def _validate_expected_decimal(cls, value: str | None) -> str | None:
+    def _validate_expected_decimal(cls, value: object) -> object:
         if value is not None:
             _parse_decimal_str(value)
+            if not isinstance(value, str):
+                return str(value)
         return value
+
+    @model_validator(mode="after")
+    def _validate_analytics_expectations(self) -> "GoldenCase":
+        min_savings = self.expected_min_savings_pct
+        max_savings = self.expected_max_savings_pct
+        if (min_savings is None) != (max_savings is None):
+            raise ValueError("both expected savings percentage bounds must be provided")
+        if min_savings is not None and max_savings is not None:
+            if _parse_decimal_str(min_savings) > _parse_decimal_str(max_savings):
+                raise ValueError("minimum expected savings percentage exceeds maximum")
+        return self
 
     def expected_decimal_value(self) -> Decimal | None:
         """Return parsed Decimal expectation if present."""

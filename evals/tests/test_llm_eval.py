@@ -225,4 +225,4 @@ def test_run_eval_suite_with_stub_judge_and_extractor(tmp_path: Path) -> None:
         extractor=extractor,
     )
     assert report.summaries["unit_math"].passed == 8
-    assert report.summaries["analytics"].passed == 6
+    assert report.summaries["analytics"].passed == 10

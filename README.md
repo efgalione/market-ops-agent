@@ -99,8 +99,9 @@ Each phase follows an atomic OpenSpec PR cycle:
 - [Phase 3A Analytics & FastAPI Bridge Guide](docs/analytics-api-guide.md) — Deterministic analytics flows, AI patterns, Uvicorn/Postman usage, and SQL verification.
 - [Phase 3B Strands Agent CLI Guide](docs/strands-agent-cli-guide.md) — TypeScript Strands Agent CLI, Zod tool guardrails, context budgets, audit hooks, and HITL gate.
 - [Phase 4 Cadence, Preference Memory & Idempotency Guide](docs/cadence-and-preference-memory-guide.md) — SHA-256 `content_hash` deduplication, deterministic cadence math, and HITL-gated preference memory.
-- [Phase 5 Offline Evals & Tracing Guide](docs/offline-evals-and-tracing-guide.md) — 30-case golden dataset, deterministic math/RAG regression gates, and `X-Trace-Id` correlation.
+- [Offline Evals & Tracing Guide](docs/offline-evals-and-tracing-guide.md) — 34-case golden dataset, deterministic math/RAG regression gates, and `X-Trace-Id` correlation.
 - [Phase 6 React + Tailwind CSS Web UI Guide](docs/web-ui-guide.md) — Vite + React + Tailwind CSS views, Vite proxy setup, `POST /v1/ingest`, and async browser HITL flow.
+- [Phase 8 SIPC Catalog Seed Guide](docs/sipc-catalog-seed-guide.md) — bounded source capture, representative-store selection, provenance, and repeatable PostgreSQL/pgvector import.
 - [AI Models, Patterns & System Flow](docs/ai-models-and-patterns.md) — Where each Gemini model is used, input/output contracts, real examples, and the deterministic boundary.
 - [Development Workflow (OpenSpec & Atomic PRs)](docs/development-workflow.md) — Branching, commit discipline, and OpenSpec PR gates.
 - [Database Setup & Verification](db/README.md) — Local PostgreSQL + `pgvector` commands and checks.

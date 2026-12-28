@@ -61,6 +61,9 @@ class ObservationRecord(BaseModel):
     source_type: str
     valid_from: datetime | None = None
     valid_to: datetime | None = None
+    source_provider: str | None = None
+    freshness: str | None = None
+    source_verdict: str | None = None
 
 
 class PriceHistoryQuery(BaseModel):

@@ -78,6 +78,10 @@ class InMemoryAnalyticsRepository:
         for obs in self._observations:
             if obs.canonical_item_id != canonical_item_id:
                 continue
+            if obs.source_provider == "cambio_uruguay_sipc" and (
+                obs.freshness != "fresh" or obs.source_verdict != "ok"
+            ):
+                continue
             if obs.observed_at < since or obs.observed_at > until:
                 continue
             if merchant_norm is not None and obs.merchant.strip().casefold() != merchant_norm:
@@ -159,9 +163,13 @@ class PsycopgAnalyticsRepository:
         sql = f"""
             SELECT id, canonical_item_id, merchant, channel, observed_at,
                    currency, total_price, quantity, unit, source_type,
-                   valid_from, valid_to
+                   valid_from, valid_to, source_provider, freshness, source_verdict
             FROM price_observations
             WHERE {" AND ".join(clauses)}
+              AND (
+                  source_provider IS DISTINCT FROM 'cambio_uruguay_sipc'
+                  OR (freshness = 'fresh' AND source_verdict = 'ok')
+              )
             ORDER BY observed_at ASC, id ASC
         """
         try:
@@ -185,6 +193,9 @@ class PsycopgAnalyticsRepository:
                 source_type=row[9],
                 valid_from=row[10],
                 valid_to=row[11],
+                source_provider=row[12],
+                freshness=row[13],
+                source_verdict=row[14],
             )
             for row in rows
         ]

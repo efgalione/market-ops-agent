@@ -203,6 +203,84 @@
       "tags": ["cadence", "monthly"]
     },
     {
+      "id": "phase8-pack-01",
+      "category": "analytics",
+      "description": "Compare 6-roll and 12-roll toilet paper packs by exact unit price",
+      "input_payload": {
+        "op": "pack_comparison",
+        "packs": [
+          {
+            "label": "6-roll",
+            "total_price": "6.60",
+            "quantity": "1",
+            "unit": "pack",
+            "currency": "UYU",
+            "pack_size": 6
+          },
+          {
+            "label": "12-roll",
+            "total_price": "12.00",
+            "quantity": "1",
+            "unit": "pack",
+            "currency": "UYU",
+            "pack_size": 12
+          }
+        ]
+      },
+      "expected_decimal": "1.0000",
+      "expected_unit": "unit",
+      "expected_label": "12-roll",
+      "tags": ["synthetic_fixture", "phase-8", "pack-size", "decimal"]
+    },
+    {
+      "id": "phase8-basket-01",
+      "category": "analytics",
+      "description": "Verify a two-merchant split saves 20 percent against the best single merchant",
+      "input_payload": {
+        "op": "basket_split",
+        "items": [
+          {"slug": "rice", "quantity": "1", "unit": "kg"},
+          {"slug": "oil", "quantity": "1", "unit": "l"}
+        ],
+        "observations": [
+          {"slug": "rice", "merchant": "Ta-Ta", "unit_price": "40.00", "unit": "kg"},
+          {"slug": "rice", "merchant": "Disco", "unit_price": "60.00", "unit": "kg"},
+          {"slug": "oil", "merchant": "Ta-Ta", "unit_price": "60.00", "unit": "l"},
+          {"slug": "oil", "merchant": "Disco", "unit_price": "40.00", "unit": "l"}
+        ]
+      },
+      "expected_decimal": "80.00",
+      "expected_min_savings_pct": "15.00",
+      "expected_max_savings_pct": "25.00",
+      "tags": ["synthetic_fixture", "phase-8", "basket-split", "savings"]
+    },
+    {
+      "id": "phase8-spike-01",
+      "category": "analytics",
+      "description": "Flag a 30 percent price spike and assert its historical median evidence",
+      "input_payload": {
+        "op": "price_spike",
+        "history": ["100.00", "110.00", "120.00"],
+        "latest": "143.00",
+        "threshold_pct": "25.00"
+      },
+      "expected_bool": true,
+      "expected_baseline_median": "110.0000",
+      "tags": ["synthetic_fixture", "phase-8", "price-spike", "median-evidence"]
+    },
+    {
+      "id": "phase8-cadence-01",
+      "category": "analytics",
+      "description": "Classify weekly replenishment and assert the next expected date",
+      "input_payload": {
+        "op": "cadence",
+        "dates": ["2026-11-01", "2026-11-08", "2026-11-15", "2026-11-22"]
+      },
+      "expected_label": "weekly",
+      "expected_next_expected_date": "2026-11-29",
+      "tags": ["synthetic_fixture", "phase-8", "cadence", "next-date"]
+    },
+    {
       "id": "ret-01",
       "category": "retrieval",
       "description": "Exclude expired Black Friday promo when as_of is 2026-12-20",

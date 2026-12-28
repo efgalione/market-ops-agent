@@ -28,8 +28,8 @@ def test_offline_suite_passes_all_thresholds(tmp_path: Path) -> None:
         trace_path=trace_path,
     )
     assert report.overall_passed is True
-    assert report.summaries["overall"].total == 30
-    assert report.summaries["overall"].passed == 30
+    assert report.summaries["overall"].total == 34
+    assert report.summaries["overall"].passed == 34
     assert report_path.exists()
     assert trace_path.exists()
 

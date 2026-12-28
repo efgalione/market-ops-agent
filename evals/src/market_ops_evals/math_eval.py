@@ -183,12 +183,76 @@ def _evaluate_basket_split(payload: dict[str, Any], case: GoldenCase, trace_id: 
     )
     expected_dec = case.expected_decimal_value()
     passed = expected_dec is not None and result.total_cost == expected_dec
+    baseline = result.single_merchant_baseline
+    savings_pct = (
+        result.estimated_savings / baseline.total_cost * Decimal("100")
+        if baseline is not None and baseline.total_cost > 0
+        else None
+    )
+    if case.expected_min_savings_pct is not None and case.expected_max_savings_pct is not None:
+        passed = (
+            passed
+            and savings_pct is not None
+            and Decimal(case.expected_min_savings_pct)
+            <= savings_pct
+            <= Decimal(case.expected_max_savings_pct)
+        )
+    return EvalResult(
+        case_id=case.id,
+        category=case.category,
+        passed=passed,
+        metrics={
+            "accuracy": 1.0 if passed else 0.0,
+            **({"savings_pct": float(savings_pct)} if savings_pct is not None else {}),
+        },
+        reason=(
+            None
+            if passed
+            else (
+                f"got total_cost={result.total_cost}, savings_pct={savings_pct}; "
+                f"expected total_cost={expected_dec}, savings_pct="
+                f"[{case.expected_min_savings_pct}, {case.expected_max_savings_pct}]"
+            )
+        ),
+        trace_id=trace_id,
+    )
+
+
+def _evaluate_pack_comparison(
+    payload: dict[str, Any], case: GoldenCase, trace_id: str
+) -> EvalResult:
+    """Compare pack prices after exact Decimal unit normalization."""
+    normalized_packs: dict[str, Decimal] = {}
+    normalized_unit = None
+    for pack in payload["packs"]:
+        values = dict(pack)
+        label = values.pop("label")
+        result = normalize_unit_price(PriceInput(**values))
+        normalized_packs[label] = result.unit_price
+        normalized_unit = result.canonical_unit
+
+    cheapest_label = min(normalized_packs, key=normalized_packs.__getitem__)
+    cheapest_price = normalized_packs[cheapest_label]
+    expected_price = case.expected_decimal_value()
+    passed = (
+        case.expected_label == cheapest_label
+        and expected_price == cheapest_price
+        and (case.expected_unit is None or normalized_unit.value == case.expected_unit)
+    )
     return EvalResult(
         case_id=case.id,
         category=case.category,
         passed=passed,
         metrics={"accuracy": 1.0 if passed else 0.0},
-        reason=None if passed else f"got total_cost={result.total_cost}, expected={expected_dec}",
+        reason=(
+            None
+            if passed
+            else (
+                f"got cheapest pack {cheapest_label} at {cheapest_price} "
+                f"{normalized_unit.value}, expected {case.expected_label} "
+                f"at {expected_price} {case.expected_unit}"
+            )
+        ),
         trace_id=trace_id,
     )
 
@@ -245,12 +309,26 @@ def _evaluate_price_spike(payload: dict[str, Any], case: GoldenCase, trace_id: s
         ),
     )
     passed = case.expected_bool is not None and result.is_spike is case.expected_bool
+    if case.expected_baseline_median is not None:
+        passed = (
+            passed
+            and result.baseline_median == Decimal(case.expected_baseline_median)
+            and result.baseline_count >= 3
+        )
     return EvalResult(
         case_id=case.id,
         category=case.category,
         passed=passed,
         metrics={"accuracy": 1.0 if passed else 0.0},
-        reason=None if passed else f"got is_spike={result.is_spike}, expected={case.expected_bool}",
+        reason=(
+            None
+            if passed
+            else (
+                f"got is_spike={result.is_spike}, baseline_median={result.baseline_median}, "
+                f"baseline_count={result.baseline_count}; expected "
+                f"is_spike={case.expected_bool}, baseline_median={case.expected_baseline_median}"
+            )
+        ),
         trace_id=trace_id,
     )
 
@@ -286,6 +364,12 @@ def _evaluate_cadence(payload: dict[str, Any], case: GoldenCase, trace_id: str) 
         CadenceQuery(canonical_item_id=item_id, as_of=latest),
     )
     passed = case.expected_label is not None and result.classification == case.expected_label
+    if case.expected_next_expected_date is not None:
+        passed = (
+            passed
+            and result.next_expected_at is not None
+            and result.next_expected_at.date() == case.expected_next_expected_date
+        )
     return EvalResult(
         case_id=case.id,
         category=case.category,
@@ -294,7 +378,12 @@ def _evaluate_cadence(payload: dict[str, Any], case: GoldenCase, trace_id: str) 
         reason=(
             None
             if passed
-            else f"got classification={result.classification}, expected={case.expected_label}"
+            else (
+                f"got classification={result.classification}, "
+                f"next_expected_at={result.next_expected_at}; expected "
+                f"classification={case.expected_label}, "
+                f"next_expected_date={case.expected_next_expected_date}"
+            )
         ),
         trace_id=trace_id,
     )
@@ -313,7 +402,9 @@ def evaluate_math_case(case: GoldenCase, tracer: TraceRecorder) -> EvalResult:
             res = _evaluate_unit_math(case, trace_id)
         else:
             op = case.input_payload.get("op")
-            if op == "basket_split":
+            if op == "pack_comparison":
+                res = _evaluate_pack_comparison(case.input_payload, case, trace_id)
+            elif op == "basket_split":
                 res = _evaluate_basket_split(case.input_payload, case, trace_id)
             elif op == "price_spike":
                 res = _evaluate_price_spike(case.input_payload, case, trace_id)

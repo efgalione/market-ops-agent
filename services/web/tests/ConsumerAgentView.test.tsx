@@ -142,12 +142,87 @@ describe("ConsumerAgentView", () => {
     await askQuestion();
 
     expect(
-      await screen.findByRole("region", { name: "What I checked" })
+      await screen.findByRole("region", { name: "Qué revisé" })
     ).toBeInTheDocument();
-    expect(screen.getByText("Checked available prices")).toBeInTheDocument();
+    expect(screen.getByText("Consulté precios disponibles")).toBeInTheDocument();
     expect(screen.queryByText("unknown_tool")).not.toBeInTheDocument();
     expect(screen.queryByText("raw tool payload")).not.toBeInTheDocument();
     expect(screen.queryByText("private retrieved text")).not.toBeInTheDocument();
+  });
+
+  it("groups repeated audit events into concise Spanish activity summaries", async () => {
+    const client = createClient();
+    const baseEvent: AuditEvent = {
+      timestamp: "2026-12-27T12:00:00Z",
+      event_type: "tool_call",
+      tool_name: "search_price_evidence",
+      status: "ok",
+      duration_ms: 10,
+    };
+    vi.spyOn(client, "askAgent").mockResolvedValue(
+      completedResponse("Comparación lista.", [
+        baseEvent,
+        baseEvent,
+        baseEvent,
+        { ...baseEvent, tool_name: "get_price_history" },
+        baseEvent,
+        baseEvent,
+        { ...baseEvent, tool_name: "get_price_history" },
+        { ...baseEvent, tool_name: "confirm_basket_plan", status: "approved" },
+      ])
+    );
+    render(<ConsumerAgentView client={client} />);
+
+    await askQuestion("Compara precios de yerba");
+
+    const activityRegion = await screen.findByRole("region", {
+      name: "Qué revisé",
+    });
+    expect(activityRegion).toHaveTextContent(
+      "Consulté precios disponibles (5 búsquedas)"
+    );
+    expect(activityRegion).toHaveTextContent(
+      "Revisé cambios recientes de precios (2 consultas)"
+    );
+    expect(activityRegion).toHaveTextContent("Cambio solicitado aprobado");
+  });
+
+  it("renders markdown responses safely without exposing raw asterisks or executing HTML", async () => {
+    const client = createClient();
+    vi.spyOn(client, "askAgent").mockResolvedValue(
+      completedResponse(
+        [
+          "## Comparativa de yerba",
+          "",
+          "**Baldo:** 196 UYU/kg (Fuente: Disco, 2026-12-27)",
+          "",
+          "- **Canarias:** 210 UYU/kg",
+          "- **Armiño:** 185 UYU/kg",
+          "",
+          "| Producto | Comercio | Precio | Fecha |",
+          "| --- | --- | ---: | --- |",
+          "| Baldo 1kg | Disco | 196 UYU/kg | 2026-12-27 |",
+          "",
+          '<script>alert("xss")</script>',
+        ].join("\n")
+      )
+    );
+    const { container } = render(<ConsumerAgentView client={client} />);
+
+    await askQuestion("Precio de yerba Baldo");
+
+    expect(
+      await screen.findByRole("heading", { name: "Comparativa de yerba" })
+    ).toBeInTheDocument();
+    const boldLabel = screen.getByText("Baldo:");
+    expect(boldLabel.tagName).toBe("STRONG");
+    expect(screen.queryByText(/\*\*Baldo:\*\*/)).not.toBeInTheDocument();
+    expect(screen.getByText(/196 UYU\/kg.*2026-12-27/)).toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(
+      screen.getByText('<script>alert("xss")</script>')
+    ).toBeInTheDocument();
+    expect(container.querySelector("script")).toBeNull();
   });
 
   it("omits activity when there are no returned audit events", async () => {
@@ -163,7 +238,7 @@ describe("ConsumerAgentView", () => {
       await screen.findByText("There are no recent price updates.")
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("region", { name: "What I checked" })
+      screen.queryByRole("region", { name: "Qué revisé" })
     ).not.toBeInTheDocument();
   });
 

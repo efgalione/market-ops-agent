@@ -26,7 +26,7 @@ function MessageBubble({
     >
       <div
         className={cn(
-          "max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-6 shadow-card",
+          "min-w-0 max-w-[94%] sm:max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-6 shadow-card break-words",
           isUser
             ? "bg-primary text-primary-foreground"
             : "bg-card text-foreground"
