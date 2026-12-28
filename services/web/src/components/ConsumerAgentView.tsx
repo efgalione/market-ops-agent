@@ -8,6 +8,7 @@ import { AgentActivity } from "./ai/agent-activity.tsx";
 import { AgentStatus } from "./ai/agent-status.tsx";
 import { ApprovalCard } from "./ai/approval-card.tsx";
 import { CostMeter } from "./ai/cost-meter.tsx";
+import { MarkdownContent } from "./ai/markdown-content.tsx";
 import { MessageBubble } from "./ai/message-bubble.tsx";
 import { PromptInput } from "./ai/prompt-input.tsx";
 import { Button } from "./ui/button.tsx";
@@ -31,36 +32,113 @@ type RetryAction =
   | { kind: "ask"; prompt: string }
   | { kind: "resolve"; approved: boolean };
 
-const TOOL_LABELS: Readonly<Record<string, string>> = {
-  search_price_evidence: "Checked available prices",
-  get_price_history: "Reviewed recent price changes",
-  compute_basket_split: "Prepared a shopping plan",
-  flag_price_spike: "Checked for unusual price changes",
-  get_replenishment_cadence: "Checked when you may need to restock",
-  get_household_preferences: "Checked saved shopping preferences",
-  confirm_basket_plan: "Reviewed the shopping plan",
-  update_household_preference: "Reviewed a shopping preference",
+interface ActivityLabelSpec {
+  singular: string;
+  plural: string;
+  unit?: string;
+}
+
+const TOOL_LABELS: Readonly<Record<string, ActivityLabelSpec>> = {
+  search_price_evidence: {
+    singular: "Consulté precios disponibles",
+    plural: "Consulté precios disponibles",
+    unit: "búsquedas",
+  },
+  get_price_history: {
+    singular: "Revisé cambios recientes de precios",
+    plural: "Revisé cambios recientes de precios",
+    unit: "consultas",
+  },
+  compute_basket_split: {
+    singular: "Preparé un plan de compra",
+    plural: "Preparé planes de compra",
+    unit: "cálculos",
+  },
+  flag_price_spike: {
+    singular: "Verifiqué variaciones inusuales de precios",
+    plural: "Verifiqué variaciones inusuales de precios",
+    unit: "revisiones",
+  },
+  get_replenishment_cadence: {
+    singular: "Revisé cuándo te conviene reponer",
+    plural: "Revisé cuándo te conviene reponer",
+    unit: "consultas",
+  },
+  get_household_preferences: {
+    singular: "Consulté tus preferencias de compra",
+    plural: "Consulté tus preferencias de compra",
+    unit: "consultas",
+  },
+  confirm_basket_plan: {
+    singular: "Revisé el plan de compra",
+    plural: "Revisé el plan de compra",
+    unit: "veces",
+  },
+  update_household_preference: {
+    singular: "Revisé una preferencia de compra",
+    plural: "Revisé preferencias de compra",
+    unit: "veces",
+  },
 };
 
+const OUTCOME_LABELS: Readonly<Record<"approved" | "rejected", ActivityLabelSpec>> = {
+  approved: {
+    singular: "Cambio solicitado aprobado",
+    plural: "Cambios solicitados aprobados",
+  },
+  rejected: {
+    singular: "Cambio solicitado rechazado",
+    plural: "Cambios solicitados rechazados",
+  },
+};
+
+function formatActivityLabel(spec: ActivityLabelSpec, count: number): string {
+  if (count <= 1) {
+    return spec.singular;
+  }
+  return spec.unit
+    ? `${spec.plural} (${count} ${spec.unit})`
+    : `${spec.plural} (${count})`;
+}
+
 function getSafeActivity(events: ReadonlyArray<AuditEvent>) {
-  return events.flatMap((event, index) => {
-    const label = TOOL_LABELS[event.tool_name];
-    if (!label) {
-      return [];
+  const grouped = new Map<
+    string,
+    { spec: ActivityLabelSpec; count: number }
+  >();
+
+  for (const event of events) {
+    const toolSpec = TOOL_LABELS[event.tool_name];
+    if (!toolSpec) {
+      continue;
     }
 
-    if (event.status === "approved") {
-      return [{ id: `event-${index}`, label: "Requested change approved", status: "complete" as const }];
-    }
-    if (event.status === "rejected") {
-      return [{ id: `event-${index}`, label: "Requested change declined", status: "complete" as const }];
-    }
-    if (event.status !== "ok") {
-      return [];
+    let groupKey: string;
+    let spec: ActivityLabelSpec;
+
+    if (event.status === "approved" || event.status === "rejected") {
+      groupKey = `outcome:${event.status}`;
+      spec = OUTCOME_LABELS[event.status];
+    } else if (event.status === "ok") {
+      groupKey = `tool:${event.tool_name}`;
+      spec = toolSpec;
+    } else {
+      continue;
     }
 
-    return [{ id: `event-${index}`, label, status: "complete" as const }];
-  });
+    const existing = grouped.get(groupKey);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      grouped.set(groupKey, { spec, count: 1 });
+    }
+  }
+
+  return Array.from(grouped.entries()).map(([key, entry]) => ({
+    id: key,
+    label: formatActivityLabel(entry.spec, entry.count),
+    status: "complete" as const,
+  }));
 }
 
 function getShoppingCost(
@@ -213,9 +291,15 @@ export function ConsumerAgentView({ client }: ConsumerAgentViewProps) {
             <MessageBubble
               key={message.id}
               from={message.role}
-              className="max-w-[90%]"
+              className="max-w-full"
             >
-              {message.content}
+              {message.role === "assistant" ? (
+                <MarkdownContent content={message.content} />
+              ) : (
+                <p className="whitespace-pre-wrap break-words">
+                  {message.content}
+                </p>
+              )}
             </MessageBubble>
           ))
         )}
@@ -268,9 +352,9 @@ export function ConsumerAgentView({ client }: ConsumerAgentViewProps) {
       ) : null}
 
       {activity.length > 0 ? (
-        <section aria-label="What I checked" className="flex flex-col gap-2">
+        <section aria-label="Qué revisé" className="flex flex-col gap-2">
           <h3 className="text-sm font-medium text-slate-700 dark:text-slate-200">
-            What I checked
+            Qué revisé
           </h3>
           <AgentActivity items={activity} />
         </section>

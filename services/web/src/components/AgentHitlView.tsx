@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { MarketOpsClient } from "../api/client.ts";
 import type { AgentAskResponse, AuditEvent } from "../api/types.ts";
+import { MarkdownContent } from "./ai/markdown-content.tsx";
 import { ErrorBanner } from "./ErrorBanner.tsx";
 
 interface AgentHitlViewProps {
@@ -518,9 +519,10 @@ export function AgentHitlView({ client }: AgentHitlViewProps) {
                   </div>
                 ) : null}
 
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-200">
-                  {response.answer}
-                </p>
+                <MarkdownContent
+                  content={response.answer}
+                  className="text-slate-800 dark:text-slate-200"
+                />
 
                 {response.auditEvents.length > 0 ? (
                   <div className="border-t border-slate-100 pt-3 dark:border-slate-800">

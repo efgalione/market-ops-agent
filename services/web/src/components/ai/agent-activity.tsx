@@ -28,13 +28,13 @@ function AgentActivity({
       {...props}
     >
       {items.map((item) => (
-        <li key={item.id} className="flex items-center gap-2 rounded-md px-2 py-1.5">
+        <li key={item.id} className="flex items-start gap-2 rounded-md px-2 py-1.5">
           <CheckIcon
             aria-hidden="true"
-            className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+            className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
           />
-          <span>{item.label}</span>
-          <span className="sr-only">Complete</span>
+          <span className="min-w-0 break-words">{item.label}</span>
+          <span className="sr-only">Completado</span>
         </li>
       ))}
     </ol>
