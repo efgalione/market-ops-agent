@@ -142,15 +142,15 @@ describe("ConsumerAgentView", () => {
     await askQuestion();
 
     expect(
-      await screen.findByRole("region", { name: "Qué revisé" })
+      await screen.findByRole("region", { name: "What I checked" })
     ).toBeInTheDocument();
-    expect(screen.getByText("Consulté precios disponibles")).toBeInTheDocument();
+    expect(screen.getByText("Checked available prices")).toBeInTheDocument();
     expect(screen.queryByText("unknown_tool")).not.toBeInTheDocument();
     expect(screen.queryByText("raw tool payload")).not.toBeInTheDocument();
     expect(screen.queryByText("private retrieved text")).not.toBeInTheDocument();
   });
 
-  it("groups repeated audit events into concise Spanish activity summaries", async () => {
+  it("groups repeated audit events into concise activity summaries", async () => {
     const client = createClient();
     const baseEvent: AuditEvent = {
       timestamp: "2026-12-27T12:00:00Z",
@@ -176,15 +176,15 @@ describe("ConsumerAgentView", () => {
     await askQuestion("Compara precios de yerba");
 
     const activityRegion = await screen.findByRole("region", {
-      name: "Qué revisé",
+      name: "What I checked",
     });
     expect(activityRegion).toHaveTextContent(
-      "Consulté precios disponibles (5 búsquedas)"
+      "Checked available prices (5 searches)"
     );
     expect(activityRegion).toHaveTextContent(
-      "Revisé cambios recientes de precios (2 consultas)"
+      "Reviewed recent price changes (2 lookups)"
     );
-    expect(activityRegion).toHaveTextContent("Cambio solicitado aprobado");
+    expect(activityRegion).toHaveTextContent("Requested change approved");
   });
 
   it("renders markdown responses safely without exposing raw asterisks or executing HTML", async () => {
@@ -238,7 +238,7 @@ describe("ConsumerAgentView", () => {
       await screen.findByText("There are no recent price updates.")
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("region", { name: "Qué revisé" })
+      screen.queryByRole("region", { name: "What I checked" })
     ).not.toBeInTheDocument();
   });
 

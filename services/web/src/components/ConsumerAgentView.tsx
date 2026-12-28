@@ -47,55 +47,55 @@ interface ActivityLabelSpec {
 
 const TOOL_LABELS: Readonly<Record<string, ActivityLabelSpec>> = {
   search_price_evidence: {
-    singular: "Consulté precios disponibles",
-    plural: "Consulté precios disponibles",
-    unit: "búsquedas",
+    singular: "Checked available prices",
+    plural: "Checked available prices",
+    unit: "searches",
   },
   get_price_history: {
-    singular: "Revisé cambios recientes de precios",
-    plural: "Revisé cambios recientes de precios",
-    unit: "consultas",
+    singular: "Reviewed recent price changes",
+    plural: "Reviewed recent price changes",
+    unit: "lookups",
   },
   compute_basket_split: {
-    singular: "Preparé un plan de compra",
-    plural: "Preparé planes de compra",
-    unit: "cálculos",
+    singular: "Prepared a shopping plan",
+    plural: "Prepared shopping plans",
+    unit: "calculations",
   },
   flag_price_spike: {
-    singular: "Verifiqué variaciones inusuales de precios",
-    plural: "Verifiqué variaciones inusuales de precios",
-    unit: "revisiones",
+    singular: "Checked for unusual price changes",
+    plural: "Checked for unusual price changes",
+    unit: "checks",
   },
   get_replenishment_cadence: {
-    singular: "Revisé cuándo te conviene reponer",
-    plural: "Revisé cuándo te conviene reponer",
-    unit: "consultas",
+    singular: "Checked when to restock",
+    plural: "Checked when to restock",
+    unit: "lookups",
   },
   get_household_preferences: {
-    singular: "Consulté tus preferencias de compra",
-    plural: "Consulté tus preferencias de compra",
-    unit: "consultas",
+    singular: "Checked your shopping preferences",
+    plural: "Checked your shopping preferences",
+    unit: "lookups",
   },
   confirm_basket_plan: {
-    singular: "Revisé el plan de compra",
-    plural: "Revisé el plan de compra",
-    unit: "veces",
+    singular: "Reviewed the shopping plan",
+    plural: "Reviewed the shopping plan",
+    unit: "times",
   },
   update_household_preference: {
-    singular: "Revisé una preferencia de compra",
-    plural: "Revisé preferencias de compra",
-    unit: "veces",
+    singular: "Reviewed a shopping preference",
+    plural: "Reviewed shopping preferences",
+    unit: "times",
   },
 };
 
 const OUTCOME_LABELS: Readonly<Record<"approved" | "rejected", ActivityLabelSpec>> = {
   approved: {
-    singular: "Cambio solicitado aprobado",
-    plural: "Cambios solicitados aprobados",
+    singular: "Requested change approved",
+    plural: "Requested changes approved",
   },
   rejected: {
-    singular: "Cambio solicitado rechazado",
-    plural: "Cambios solicitados rechazados",
+    singular: "Requested change rejected",
+    plural: "Requested changes rejected",
   },
 };
 
@@ -375,9 +375,9 @@ export function ConsumerAgentView({
       ) : null}
 
       {activity.length > 0 ? (
-        <section aria-label="Qué revisé" className="flex flex-col gap-2">
+        <section aria-label="What I checked" className="flex flex-col gap-2">
           <h3 className="text-sm font-medium text-slate-700 dark:text-slate-200">
-            Qué revisé
+            What I checked
           </h3>
           <AgentActivity items={activity} />
         </section>
