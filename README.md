@@ -102,6 +102,7 @@ Each phase follows an atomic OpenSpec PR cycle:
 - [Offline Evals & Tracing Guide](docs/offline-evals-and-tracing-guide.md) — 34-case golden dataset, deterministic math/RAG regression gates, and `X-Trace-Id` correlation.
 - [Phase 6 React + Tailwind CSS Web UI Guide](docs/web-ui-guide.md) — Vite + React + Tailwind CSS views, Vite proxy setup, `POST /v1/ingest`, and async browser HITL flow.
 - [Phase 8 SIPC Catalog Seed Guide](docs/sipc-catalog-seed-guide.md) — bounded source capture, representative-store selection, provenance, and repeatable PostgreSQL/pgvector import.
+- [Railway Deployment Guide](docs/railway-deployment-guide.md) — public-demo exposure warning, managed PostgreSQL/pgvector bootstrap, private service wiring, CI/CD setup, verification, and rollback.
 - [AI Models, Patterns & System Flow](docs/ai-models-and-patterns.md) — Where each Gemini model is used, input/output contracts, real examples, and the deterministic boundary.
 - [Development Workflow (OpenSpec & Atomic PRs)](docs/development-workflow.md) — Branching, commit discipline, and OpenSpec PR gates.
 - [Database Setup & Verification](db/README.md) — Local PostgreSQL + `pgvector` commands and checks.

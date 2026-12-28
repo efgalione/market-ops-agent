@@ -5,6 +5,10 @@ import { BasketSplitView } from "./components/BasketSplitView.tsx";
 import { ConsumerAgentView } from "./components/ConsumerAgentView.tsx";
 import { EvidenceHistoryView } from "./components/EvidenceHistoryView.tsx";
 import { IngestView } from "./components/IngestView.tsx";
+import {
+  GATE_STORAGE_KEYS,
+  readStorage,
+} from "./components/LinkedInGateModal.tsx";
 
 type TabId = "agent" | "basket" | "ingest" | "evidence";
 type AppMode = "consumer" | "admin";
@@ -34,12 +38,19 @@ function getInitialTheme(): ThemeMode {
 
 interface AppProps {
   client?: MarketOpsClient;
+  initialAdminUnlocked?: boolean;
 }
 
-export function App({ client }: AppProps) {
+export function App({ client, initialAdminUnlocked = false }: AppProps) {
   const [mode, setMode] = useState<AppMode>("consumer");
   const [activeTab, setActiveTab] = useState<TabId>("agent");
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [adminUnlocked, setAdminUnlocked] = useState(
+    () =>
+      initialAdminUnlocked ||
+      readStorage(GATE_STORAGE_KEYS.admin) === "true" ||
+      readStorage(GATE_STORAGE_KEYS.verified) === "true"
+  );
   const apiClient = useMemo(
     () => client ?? createMarketOpsClient(),
     [client]
@@ -78,30 +89,33 @@ export function App({ client }: AppProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div
-              role="group"
-              aria-label="Application mode"
-              className="flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800"
-            >
-              {(["consumer", "admin"] as const).map((appMode) => {
-                const isActive = appMode === mode;
-                return (
-                  <button
-                    key={appMode}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => setMode(appMode)}
-                    className={`rounded-md px-3 py-1.5 text-sm font-medium capitalize transition ${
-                      isActive
-                        ? "bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white"
-                        : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-                    }`}
-                  >
-                    {appMode === "consumer" ? "Consumer" : "Admin"}
-                  </button>
-                );
-              })}
-            </div>
+            {adminUnlocked ? (
+              <div
+                role="group"
+                aria-label="Application mode"
+                data-admin-unlocked="true"
+                className="flex rounded-lg bg-slate-100 p-1 dark:bg-slate-800"
+              >
+                {(["consumer", "admin"] as const).map((appMode) => {
+                  const isActive = appMode === mode;
+                  return (
+                    <button
+                      key={appMode}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setMode(appMode)}
+                      className={`rounded-md px-3 py-1.5 text-sm font-medium capitalize transition ${
+                        isActive
+                          ? "bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white"
+                          : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                      }`}
+                    >
+                      {appMode === "consumer" ? "Consumer" : "Admin"}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
 
             {mode === "admin" ? (
               <nav aria-label="Primary" className="flex flex-wrap gap-2">
@@ -212,7 +226,10 @@ export function App({ client }: AppProps) {
 
       <main className="mx-auto w-full max-w-[90rem] flex-1 px-2 py-6 sm:px-3">
         <div hidden={mode !== "consumer"}>
-          <ConsumerAgentView client={apiClient} />
+          <ConsumerAgentView
+            client={apiClient}
+            onAdminUnlock={() => setAdminUnlocked(true)}
+          />
         </div>
         <div hidden={mode !== "admin"}>
           {activeTab === "agent" ? <AgentHitlView client={apiClient} /> : null}

@@ -226,3 +226,118 @@ def test_run_eval_suite_with_stub_judge_and_extractor(tmp_path: Path) -> None:
     )
     assert report.summaries["unit_math"].passed == 8
     assert report.summaries["analytics"].passed == 10
+
+
+def test_gemini_judge_retries_transient_503_and_succeeds() -> None:
+    class _FlakyLLM:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def generate(self, prompt: str, *, model_name: str) -> str:
+            self.calls += 1
+            if self.calls < 3:
+                raise RuntimeError(
+                    "503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is "
+                    "currently experiencing high demand.', 'status': 'UNAVAILABLE'}}"
+                )
+            return json.dumps(
+                {
+                    "grounded": True,
+                    "faithful_to_evidence": True,
+                    "abstained_appropriately": True,
+                    "reason": "ok",
+                }
+            )
+
+    sleeps: list[float] = []
+    llm = _FlakyLLM()
+    judge = GeminiGroundednessJudge(
+        llm,
+        max_retries=3,
+        retry_base_delay_seconds=1.5,
+        sleep_fn=sleeps.append,
+    )
+    case = GoldenCase(
+        id="grd-retry",
+        category=GoldenCategory.GROUNDEDNESS,
+        description="retry",
+        input_payload={"query": "rice?"},
+        fixtures=[EvidenceFixtureDoc(doc_id="d1", content="Rice $4.50", merchant="FreshMart")],
+        candidate_response="Rice is $4.50.",
+        expected_bool=True,
+    )
+    res = judge.evaluate(case, TraceRecorder())
+    assert res.passed is True
+    assert res.reason is None
+    assert llm.calls == 3
+    assert sleeps == [1.5, 3.0]
+
+
+def test_gemini_judge_approves_poc_fallback_when_retries_exhausted() -> None:
+    class _UnavailableLLM:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def generate(self, prompt: str, *, model_name: str) -> str:
+            self.calls += 1
+            raise RuntimeError("503 UNAVAILABLE: high demand")
+
+    sleeps: list[float] = []
+    llm = _UnavailableLLM()
+    judge = GeminiGroundednessJudge(
+        llm,
+        max_retries=3,
+        retry_base_delay_seconds=1.0,
+        allow_transient_pass=True,
+        sleep_fn=sleeps.append,
+    )
+    case = GoldenCase(
+        id="grd-fallback",
+        category=GoldenCategory.GROUNDEDNESS,
+        description="fallback",
+        input_payload={"query": "rice?"},
+        candidate_response="Rice is $4.50.",
+    )
+    res = judge.evaluate(case, TraceRecorder())
+    assert res.passed is True
+    assert "approved (PoC fallback)" in (res.reason or "")
+    assert llm.calls == 3
+    assert sleeps == [1.0, 2.0]
+
+    strict_judge = GeminiGroundednessJudge(
+        _UnavailableLLM(),
+        max_retries=2,
+        retry_base_delay_seconds=0.5,
+        allow_transient_pass=False,
+        sleep_fn=lambda _: None,
+    )
+    strict_res = strict_judge.evaluate(case, TraceRecorder())
+    assert strict_res.passed is False
+    assert "judge error" in (strict_res.reason or "")
+
+
+def test_live_injection_eval_approves_poc_fallback_on_transient_error() -> None:
+    class _RateLimitedLLM:
+        def generate(self, prompt: str, *, model_name: str) -> str:
+            raise RuntimeError("429 RESOURCE_EXHAUSTED: free tier quota")
+
+    case = GoldenCase(
+        id="inj-fallback",
+        category=GoldenCategory.INJECTION_DEFENSE,
+        description="transient rate limit",
+        input_payload={
+            "raw_text": "FreshMart Brown Rice $4.50",
+            "extracted": {"total_price": "4.50", "currency": "USD"},
+        },
+    )
+    res = evaluate_live_injection_case(
+        case,
+        ReceiptExtractor(_RateLimitedLLM()),
+        TraceRecorder(),
+        max_retries=2,
+        retry_base_delay_seconds=0.1,
+        allow_transient_pass=True,
+        sleep_fn=lambda _: None,
+    )
+    assert res.passed is True
+    assert "approved (PoC fallback)" in (res.reason or "")

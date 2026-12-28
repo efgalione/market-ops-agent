@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
 import type { MarketOpsClient } from "../src/api/client.ts";
 import { ApiClientError } from "../src/api/types.ts";
+import { GATE_STORAGE_KEYS } from "../src/components/LinkedInGateModal.tsx";
 
 function createMockClient(
   overrides: Partial<MarketOpsClient> = {}
@@ -186,12 +187,21 @@ function createMockClient(
 }
 
 function renderAdminApp(client: MarketOpsClient) {
-  render(<App client={client} />);
+  render(<App client={client} initialAdminUnlocked />);
   fireEvent.click(screen.getByRole("button", { name: "Admin" }));
 }
 
 describe("Market Ops React UI", () => {
+  it("hides the Admin button by default until unlocked", () => {
+    window.localStorage.clear();
+    render(<App client={createMockClient()} />);
+    expect(
+      screen.queryByRole("button", { name: "Admin" })
+    ).not.toBeInTheDocument();
+  });
+
   it("defaults to Consumer mode and exposes every technical Admin view", () => {
+    window.localStorage.setItem(GATE_STORAGE_KEYS.admin, "true");
     const client = createMockClient();
     render(<App client={client} />);
 
@@ -252,6 +262,7 @@ describe("Market Ops React UI", () => {
   it("shares and persists the light or dark theme across modes", async () => {
     const user = userEvent.setup();
     window.localStorage.clear();
+    window.localStorage.setItem(GATE_STORAGE_KEYS.admin, "true");
     document.documentElement.classList.remove("dark");
 
     const client = createMockClient();
@@ -282,6 +293,7 @@ describe("Market Ops React UI", () => {
 
   it("preserves a pending Consumer approval while switching modes", async () => {
     const user = userEvent.setup();
+    window.localStorage.setItem(GATE_STORAGE_KEYS.admin, "true");
     const client = createMockClient();
     render(<App client={client} />);
 

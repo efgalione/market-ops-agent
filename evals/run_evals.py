@@ -110,6 +110,8 @@ def main(argv: list[str] | None = None) -> int:
     for res in report.results:
         if not res.passed:
             print(_color(f"  FAIL {res.case_id}: {res.reason}", "31"))
+        elif res.reason and res.reason.startswith("approved (PoC fallback)"):
+            print(_color(f"  WARN {res.case_id}: {res.reason}", "33"))
 
     print(f"Report: {args.report}")
     print(f"Traces: {args.trace_file}")
