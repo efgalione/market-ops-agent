@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-27
+goal: Deploy the web UI, ingestion API, agent API, and pgvector-backed
+  PostgreSQL to Railway through a secret-safe GitHub Actions CI/CD workflow.
