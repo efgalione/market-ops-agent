@@ -226,8 +226,17 @@ export function createAgentHttpServer(deps: AgentHttpServerDeps = {}): Server {
   });
 }
 
+export function getAgentServerPort(env: NodeJS.ProcessEnv = process.env): number {
+  const rawPort = env.PORT?.trim() || env.AGENT_PORT?.trim() || "3001";
+  const port = Number(rawPort);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error(`Invalid agent server port: ${rawPort}`);
+  }
+  return port;
+}
+
 export function startAgentServer(
-  port = Number(process.env.AGENT_PORT ?? "3001"),
+  port = getAgentServerPort(),
   deps: AgentHttpServerDeps = {}
 ): Server {
   const server = createAgentHttpServer(deps);

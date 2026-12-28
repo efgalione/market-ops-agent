@@ -7,6 +7,7 @@ import { HttpHitlManager } from "../src/hooks/httpHitlGate.js";
 import {
   createAgentHttpServer,
   dispatchAgentRequest,
+  getAgentServerPort,
   type AgentHttpServerDeps,
 } from "../src/server.js";
 
@@ -62,6 +63,15 @@ function makeDeps(replyText = "Milk is cheapest at Disco."): AgentHttpServerDeps
 }
 
 describe("Agent HTTP server and async HITL", () => {
+  it("prefers Railway PORT and falls back to AGENT_PORT and the local default", () => {
+    expect(getAgentServerPort({ PORT: "8080", AGENT_PORT: "3001" })).toBe(8080);
+    expect(getAgentServerPort({ AGENT_PORT: "3002" })).toBe(3002);
+    expect(getAgentServerPort({})).toBe(3001);
+    expect(() => getAgentServerPort({ PORT: "invalid" })).toThrow(
+      "Invalid agent server port: invalid"
+    );
+  });
+
   it("serves /health, CORS preflight, and 404 for unknown routes", async () => {
     const manager = new HttpHitlManager();
     const deps = makeDeps();

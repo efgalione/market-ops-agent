@@ -186,3 +186,184 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HAYSTACK_TELEMETRY_ENABLED: "False"
         run: uv run python run_evals.py --mode offline --judge
+
+  container-builds:
+    name: Build ${{ matrix.service }} deployment image
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: ingestion
+            context: ./services/ingestion
+            port: 8000
+          - service: agent
+            context: ./services/agent
+            port: 3001
+          - service: web
+            context: ./services/web
+            port: 8080
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build deployment image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          tags: market-ops-${{ matrix.service }}:ci
+          load: true
+          push: false
+
+      - name: Start container and verify health endpoint
+        env:
+          CONTAINER_NAME: market-ops-${{ matrix.service }}
+          IMAGE_NAME: market-ops-${{ matrix.service }}:ci
+          PORT: ${{ matrix.port }}
+        run: |
+          docker run --detach \
+            --name "$CONTAINER_NAME" \
+            --publish "127.0.0.1:18080:$PORT" \
+            --env PORT="$PORT" \
+            --env INGESTION_UPSTREAM=http://127.0.0.1:8000 \
+            --env AGENT_UPSTREAM=http://127.0.0.1:3001 \
+            "$IMAGE_NAME"
+          trap 'docker logs "$CONTAINER_NAME" || true; docker rm --force "$CONTAINER_NAME" >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --max-time 2 http://127.0.0.1:18080/health; then
+              printf '\nVerified %s container health\n' "$CONTAINER_NAME"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Container $CONTAINER_NAME did not serve /health."
+          exit 1
+
+  deploy-railway:
+    name: Deploy Railway production
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs:
+      - python-checks
+      - agent-checks
+      - web-checks
+      - e2e-integration
+      - openspec-checks
+      - evals-checks
+      - container-builds
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: railway-production
+      cancel-in-progress: false
+    env:
+      RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+      RAILWAY_ENVIRONMENT_NAME: ${{ vars.RAILWAY_ENVIRONMENT_NAME }}
+      RAILWAY_INGESTION_SERVICE_ID: ${{ vars.RAILWAY_INGESTION_SERVICE_ID }}
+      RAILWAY_AGENT_SERVICE_ID: ${{ vars.RAILWAY_AGENT_SERVICE_ID }}
+      RAILWAY_WEB_SERVICE_ID: ${{ vars.RAILWAY_WEB_SERVICE_ID }}
+      RAILWAY_WEB_URL: ${{ vars.RAILWAY_WEB_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Railway CLI
+        run: npm install --global @railway/cli@5
+
+      - name: Validate Railway configuration
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        shell: bash
+        run: |
+          if [[ -z "${RAILWAY_TOKEN:-}" ||
+                -z "$RAILWAY_PROJECT_ID" ||
+                -z "$RAILWAY_ENVIRONMENT_NAME" ||
+                -z "$RAILWAY_INGESTION_SERVICE_ID" ||
+                -z "$RAILWAY_AGENT_SERVICE_ID" ||
+                -z "$RAILWAY_WEB_SERVICE_ID" ||
+                -z "$RAILWAY_WEB_URL" ]]; then
+            echo "::error::Set RAILWAY_TOKEN and the required RAILWAY_* repository variables."
+            exit 1
+          fi
+          case "$RAILWAY_WEB_URL" in
+            https://*) ;;
+            *)
+              echo "::error::RAILWAY_WEB_URL must be the public HTTPS URL without a trailing slash."
+              exit 1
+              ;;
+          esac
+          if [[ "$RAILWAY_WEB_URL" == */ ]]; then
+            echo "::error::RAILWAY_WEB_URL must not end with a slash."
+            exit 1
+          fi
+
+      - name: Deploy ingestion service
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: >-
+          railway up ./services/ingestion
+          --service "$RAILWAY_INGESTION_SERVICE_ID"
+          --environment "$RAILWAY_ENVIRONMENT_NAME"
+          --project "$RAILWAY_PROJECT_ID"
+          --path-as-root
+          --ci
+          --message "Deploy $GITHUB_SHA"
+
+      - name: Deploy agent service
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: >-
+          railway up ./services/agent
+          --service "$RAILWAY_AGENT_SERVICE_ID"
+          --environment "$RAILWAY_ENVIRONMENT_NAME"
+          --project "$RAILWAY_PROJECT_ID"
+          --path-as-root
+          --ci
+          --message "Deploy $GITHUB_SHA"
+
+      - name: Deploy web service
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: >-
+          railway up ./services/web
+          --service "$RAILWAY_WEB_SERVICE_ID"
+          --environment "$RAILWAY_ENVIRONMENT_NAME"
+          --project "$RAILWAY_PROJECT_ID"
+          --path-as-root
+          --ci
+          --message "Deploy $GITHUB_SHA"
+
+      - name: Verify public web and private API routes
+        shell: bash
+        run: |
+          for path in /health /api/ingestion/health /api/agent/health; do
+            attempt=1
+            response=""
+            until response="$(curl --fail --silent --show-error --max-time 10 \
+              "$RAILWAY_WEB_URL$path")"; do
+              if [[ "$attempt" -ge 18 ]]; then
+                echo "::error::Health check failed for $path after $attempt attempts."
+                exit 1
+              fi
+              attempt=$((attempt + 1))
+              sleep 10
+            done
+            if [[ "$path" == "/api/ingestion/health" ]]; then
+              node -e '
+                const health = JSON.parse(process.argv[1]);
+                if (!health.db_configured || !health.retriever_configured) {
+                  console.error("Ingestion API is missing database or retriever configuration.");
+                  process.exit(1);
+                }
+              ' "$response"
+            fi
+            printf '\nVerified %s\n' "$path"
+          done
