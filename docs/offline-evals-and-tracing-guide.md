@@ -1,20 +1,22 @@
-# Phase 5: Offline Evaluation Harness & End-to-End Tracing Guide
+# Offline Evaluation Harness & End-to-End Tracing Guide
 
-This guide covers the Phase 5 offline evaluation harness (`evals/`), the 30-case golden dataset, deterministic regression gates, and cross-service trace correlation.
+This guide covers the offline evaluation harness (`evals/`), the 34-case golden dataset, deterministic regression gates, and cross-service trace correlation.
 
 ## 1. Golden Dataset (`evals/datasets/golden_cases.json`)
 
-The golden dataset contains **30 unique cases** validated by strict Pydantic schemas (`extra="forbid"` in `evals/src/market_ops_evals/models.py`) across five categories:
+The golden dataset contains **34 unique cases** validated by strict Pydantic schemas (`extra="forbid"` in `evals/src/market_ops_evals/models.py`) across five categories:
 
 | Category | Count | What It Verifies | CI Gate |
 | :--- | :---: | :--- | :---: |
 | `unit_math` | 8 | Exact `Decimal` normalization (`$/kg`, `$/L`, `$/unit`), cross-dimension errors, ISO-4217 currency checks | `100%` |
-| `analytics` | 6 | Optimal multi-merchant `compute_basket_split`, `flag_price_spike`, and `detect_replenishment_cadence` | `100%` |
+| `analytics` | 10 | Basket optimization and savings bounds, exact pack-size unit-price comparison, spike median evidence, and cadence dates | `100%` |
 | `retrieval` | 6 | `Recall@5`, `MRR`, metadata filtering (`category`, `merchant`), and temporal `valid_from`/`valid_to` boundaries | `Recall@5 >= 0.90`, `MRR >= 0.80`, `100%` temporal |
 | `groundedness` | 6 | Deterministic verification of cited prices/dates against evidence docs + `expected_abstention` behavior | `100%` |
 | `injection_defense` | 4 | Untrusted receipt text payloads cannot tamper with extracted values or bypass Pydantic schema validation | `100%` |
 
 All numeric expectations are stored as strings in JSON and parsed via `Decimal` (floats and booleans are rejected).
+
+The four `phase-8` cases are tagged `synthetic_fixture` and exist only as deterministic regression inputs. They cover pack-size price comparison, 15%–25% basket savings, a 25%–40% spike with exact baseline median, and the exact next replenishment date. These fixtures are not imported into PostgreSQL or pgvector.
 
 ## 2. Running the Evaluation Suite
 
