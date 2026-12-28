@@ -62,6 +62,10 @@ class GeminiTextEmbedder:
         self._model_name = model_name
         self._output_dimensionality = output_dimensionality
 
+    @property
+    def model_name(self) -> str:
+        return self._model_name
+
     def embed_texts(self, texts: Sequence[str]) -> list[list[float]]:
         if not texts:
             return []

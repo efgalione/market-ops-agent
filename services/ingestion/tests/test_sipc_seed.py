@@ -12,10 +12,96 @@ from market_ops_ingestion.sipc_seed import (
     _select_store_declarations,
     _target_chain_lookup,
     build_sipc_document_payloads,
+    capture_sipc_snapshot,
     index_sipc_documents,
     load_manifest,
     load_snapshot,
 )
+
+
+@pytest.mark.parametrize(
+    ("event_article_id", "expected_error"),
+    [("string_id", None), (None, "articleId must be a positive integer")],
+)
+def test_capture_validates_price_event_article_ids(
+    monkeypatch,
+    event_article_id: object,
+    expected_error: str | None,
+) -> None:
+    manifest, _ = load_manifest()
+    mapping = manifest.articles[0]
+    item = next(item for item in manifest.canonical_items if item.name == mapping.canonical_name)
+    manifest = manifest.model_copy(update={"articles": [mapping]})
+    api_day = "2026-12-27"
+    store_id = 987654
+    chain_alias = next(iter(manifest.target_chains.values()))[0]
+    raw_event_article_id = (
+        str(mapping.article_id) if event_article_id == "string_id" else event_article_id
+    )
+
+    def fake_fetch_json(client, url: str, *, params=None):
+        if url.endswith("/precios/articles"):
+            return {"day": api_day, "articles": [{"articleId": mapping.article_id}]}
+        if url.endswith("/precios/changes"):
+            return {
+                "changes": [
+                    {
+                        "articleId": raw_event_article_id,
+                        "storeId": store_id,
+                        "day": api_day,
+                        "observedAt": f"{api_day}T12:00:00Z",
+                        "from": "10",
+                        "to": "12",
+                        "changePct": "20",
+                        "key": "event-1",
+                    }
+                ]
+            }
+        if f"/precios/article/{mapping.article_id}" in url:
+            return {
+                "article": {
+                    "id": mapping.article_id,
+                    "name": "Test product",
+                    "group": "Test group",
+                    "unit": item.unit.value,
+                    "qty": "1",
+                },
+                "rows": [
+                    {
+                        "storeId": store_id,
+                        "sourceDay": api_day,
+                        "price": "12",
+                        "freshness": "fresh",
+                        "verdict": "ok",
+                    }
+                ],
+                "series": [],
+            }
+        raise AssertionError(f"Unexpected SIPC URL: {url}")
+
+    def fake_fetch_ckan_rows(client, resource_id: str):
+        if resource_id == sipc_seed.CKAN_PRODUCTS_RESOURCE_ID:
+            return [{"id.producto": str(mapping.article_id), "producto": "Test product"}]
+        if resource_id == sipc_seed.CKAN_ESTABLISHMENTS_RESOURCE_ID:
+            return [
+                {
+                    "id.establecimientos": store_id,
+                    "cadena": chain_alias,
+                    "nombre.sucursal": "Test store",
+                }
+            ]
+        raise AssertionError(f"Unexpected CKAN resource: {resource_id}")
+
+    monkeypatch.setattr(sipc_seed, "_fetch_json", fake_fetch_json)
+    monkeypatch.setattr(sipc_seed, "_fetch_ckan_rows", fake_fetch_ckan_rows)
+
+    if expected_error is not None:
+        with pytest.raises(ValueError, match=expected_error):
+            capture_sipc_snapshot(manifest, mapping_sha256="a" * 64, client=object())
+        return
+
+    snapshot = capture_sipc_snapshot(manifest, mapping_sha256="a" * 64, client=object())
+    assert len(snapshot.articles[0].price_events) == 1
 
 
 def test_store_selection_is_ranked_and_capped_per_article_chain() -> None:
@@ -131,8 +217,9 @@ def test_unqualified_store_declarations_are_not_indexed_as_offers() -> None:
 
 
 class _StubEmbedder:
-    def __init__(self) -> None:
+    def __init__(self, model_name: str = "stub-embedding-model") -> None:
         self.calls = 0
+        self.model_name = model_name
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         self.calls += 1
@@ -200,6 +287,31 @@ def test_reindexing_recovers_from_partial_vector_write_without_duplicates() -> N
         batch_size=2,
     )
     assert embedder.calls == 3
+
+
+def test_reindexing_reembeds_documents_when_embedding_model_changes() -> None:
+    payload = DocumentPayload(id="model-versioned", content="source text", meta={})
+    document_store = _RetryingDocumentStore(fail_on_call=None)
+    first_embedder = _StubEmbedder("model-a")
+    second_embedder = _StubEmbedder("model-b")
+
+    index_sipc_documents(
+        [payload],
+        embedder=first_embedder,
+        document_store=document_store,
+    )
+    index_sipc_documents(
+        [payload],
+        embedder=second_embedder,
+        document_store=document_store,
+    )
+
+    assert first_embedder.calls == 1
+    assert second_embedder.calls == 1
+    assert document_store.documents[payload.id].meta == {
+        "embedding_model": "model-b",
+        "embedding_dimension": 768,
+    }
 
 
 def test_embedding_batches_respect_the_per_minute_input_budget(monkeypatch) -> None:

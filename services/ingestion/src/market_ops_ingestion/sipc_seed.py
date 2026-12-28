@@ -238,6 +238,9 @@ class DocumentPayload:
 
 
 class TextEmbedder(Protocol):
+    @property
+    def model_name(self) -> str: ...
+
     def embed_texts(self, texts: Sequence[str]) -> list[list[float]]: ...
 
 
@@ -595,7 +598,8 @@ def capture_sipc_snapshot(
             event_url = f"{API_BASE_URL}/precios/changes?articleId={mapping.article_id}"
             events: list[PriceChangeEvent] = []
             for row in raw_changes:
-                if row.get("articleId") != mapping_entry.article_id:
+                event_article_id = _positive_int(row.get("articleId"), field_name="articleId")
+                if event_article_id != mapping_entry.article_id:
                     continue
                 store_id = _positive_int(row.get("storeId"), field_name="storeId")
                 chain = selected_by_store.get(store_id)
@@ -991,6 +995,10 @@ def index_sipc_documents(
             "batch_size must not exceed the per-minute embedding input budget "
             f"of {MAX_EMBEDDING_INPUTS_PER_MINUTE}"
         )
+    embedding_metadata = {
+        "embedding_model": embedder.model_name,
+        "embedding_dimension": EMBEDDING_DIMENSION,
+    }
     written = 0
     window_started_at = clock_time.monotonic()
     inputs_in_window = 0
@@ -1004,13 +1012,16 @@ def index_sipc_documents(
             }
         )
         stored_by_id = {document.id: document for document in stored_documents}
+        expected_metadata = {
+            payload.id: {**payload.meta, **embedding_metadata} for payload in batch
+        }
         changed_batch = [
             payload
             for payload in batch
             if (
                 (stored := stored_by_id.get(payload.id)) is None
                 or stored.content != payload.content
-                or stored.meta != payload.meta
+                or stored.meta != expected_metadata[payload.id]
                 or stored.embedding is None
                 or len(stored.embedding) != EMBEDDING_DIMENSION
             )
@@ -1037,7 +1048,7 @@ def index_sipc_documents(
             Document(
                 id=payload.id,
                 content=payload.content,
-                meta=payload.meta,
+                meta=expected_metadata[payload.id],
                 embedding=embedding,
             )
             for payload, embedding in zip(changed_batch, embeddings, strict=True)
