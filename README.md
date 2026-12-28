@@ -1,15 +1,15 @@
 # Market Ops Agent
 
-> **Live Demo:** [https://market-ops-agent.up.railway.app/](https://market-ops-agent.up.railway.app/) — Deployed on **Railway**.
->
-> **Notice:** This public demo runs on the **Gemini API free tier** with shared rate limits and quota, and exposes unauthenticated demo endpoints. Please use it responsibly and with caution—avoid automated load, excessive requests, or submitting private or sensitive data.
-
 A **Household Grocery & Pharmacy Price Intelligence Agent** that helps you compare real unit prices (`$/kg`, `$/L`, `$/unit`) across supermarkets, pharmacies, and local markets (*ferias*), track price spikes, and split your shopping list to save money.
 
 - **RAG & Deterministic Core (`Haystack` + Python + PostgreSQL/`pgvector`):** Extracts prices from messy receipts/promos, retrieves evidence with hybrid search, and normalizes unit prices with exact `Decimal` math.
 - **Agent (`Strands Agents` - TypeScript):** Answers questions using bounded tools, explains price history, and recommends an optimized shopping basket split with Human-in-the-Loop (HITL) checks.
 
 Categories tracked: Drogueria & Cleaning, Pantry & Dry Food, Produce & Farmers Market, Household Hygiene, Personal Care, Meat & Poultry, and Frozen Foods.
+
+**Live Demo**: [https://market-ops-agent.up.railway.app/](https://market-ops-agent.up.railway.app/) — Deployed on **Railway**.
+
+> **Notice:** This public demo runs on the **Gemini API free tier** with shared rate limits and quota, and exposes unauthenticated demo endpoints. Please use it responsibly and with caution—avoid automated load, excessive requests, or submitting private or sensitive data.
 
 ## Quick Start
 
