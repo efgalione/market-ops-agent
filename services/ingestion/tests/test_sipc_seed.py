@@ -507,3 +507,55 @@ def test_sipc_cli_dispatch(monkeypatch, capsys) -> None:
     monkeypatch.setattr("sys.argv", ["sipc_seed", "import"])
     sipc_seed._run_cli()
     assert '"indexed_documents": 10' in capsys.readouterr().out
+
+
+def test_fetch_json_and_ckan_rows_pagination_and_guards(monkeypatch) -> None:
+    class _FakeResponse:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+        def raise_for_status(self) -> None:
+            pass
+
+    class _FakeClient:
+        def __init__(self, payloads: list[str]) -> None:
+            self._payloads = iter(payloads)
+
+        def get(self, url: str, params: dict[str, object] | None = None) -> _FakeResponse:
+            return _FakeResponse(next(self._payloads))
+
+    with pytest.raises(ValueError, match="expected a JSON object"):
+        sipc_seed._fetch_json(_FakeClient(["[1, 2]"]), "https://example.test/list")
+
+    monkeypatch.setattr(sipc_seed, "REFERENCE_PAGE_SIZE", 1)
+    client = _FakeClient(
+        [
+            '{"result": {"total": 2, "records": [{"id": 1}]}}',
+            '{"result": {"total": 2, "records": [{"id": 2}]}}',
+        ]
+    )
+    rows = sipc_seed._fetch_ckan_rows(client, "res-1")
+    assert rows == [{"id": 1}, {"id": 2}]
+
+    with pytest.raises(ValueError, match="returned no result"):
+        sipc_seed._fetch_ckan_rows(_FakeClient(['{"result": null}']), "res-1")
+
+    with pytest.raises(ValueError, match="reference schema changed"):
+        sipc_seed._fetch_ckan_rows(
+            _FakeClient(['{"result": {"total": "bad", "records": []}}']), "res-1"
+        )
+
+    with pytest.raises(ValueError, match="exceeds the"):
+        sipc_seed._fetch_ckan_rows(
+            _FakeClient(['{"result": {"total": 999999, "records": []}}']), "res-1"
+        )
+
+    with pytest.raises(ValueError, match="empty page"):
+        sipc_seed._fetch_ckan_rows(
+            _FakeClient(['{"result": {"total": 2, "records": []}}']), "res-1"
+        )
+
+    with pytest.raises(ValueError, match="not objects"):
+        sipc_seed._fetch_ckan_rows(
+            _FakeClient(['{"result": {"total": 1, "records": ["bad"]}}']), "res-1"
+        )
