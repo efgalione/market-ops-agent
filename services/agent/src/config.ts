@@ -46,7 +46,7 @@ export function loadAgentConfig(
 
   const geminiApiKey = env.GEMINI_API_KEY?.trim() || undefined;
   const geminiModel =
-    env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+    env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
   return {
     apiBaseUrl,

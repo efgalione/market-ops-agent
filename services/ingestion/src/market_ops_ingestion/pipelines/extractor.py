@@ -10,7 +10,7 @@ from market_ops_ingestion.pipelines.exceptions import ExtractionValidationError
 from market_ops_ingestion.pipelines.models import ExtractedReceipt, ExtractionResult
 from market_ops_ingestion.pipelines.prompts import PROMPT_VERSION, build_extraction_prompt
 
-DEFAULT_EXTRACTION_MODEL = "gemini-2.5-flash"
+DEFAULT_EXTRACTION_MODEL = "gemini-3.5-flash-lite"
 
 _CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
